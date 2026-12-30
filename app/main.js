@@ -366,6 +366,7 @@ let offers = [],
   naming = false;
 // Show how a request ended: “done”, “reply”, “paused”, “missed” or “notice”.
 function end(kind, data) {
+  if (kind === "reply" && historyPending) { historyPending = false; try { chatHistory.append("assistant", data); } catch (e) { console.warn("Chat history save failed", e.code); } }
   // On a desktop that Rocket Dive doesn't support, its own dialogs look like the
   // person taking over. Carrying on would only bring back the same dialog.
   if (
@@ -419,6 +420,8 @@ let request,
   // Whether anything was said since listening began.
   heard = false;
 function rememberRequest(text) {
+  historyPending = true;
+  try { chatHistory.append("user", text); } catch (e) { console.warn("Chat history save failed", e.code); }
   offers = [];
   working = true;
   request = {
@@ -1341,6 +1344,14 @@ const performanceStats = require("./performance-stats");
 setupHandler("performanceStats", (event) => {
   if (!fromBar(event)) throw Error("Unknown window.");
   return performanceStats.sample();
+});
+const chatHistory = require("./chat-history").createHistory(() => app.getPath("userData"));
+let historyPending = false;
+setupHandler("chatHistory", (event, op, id, title) => {
+  if (!fromBar(event)) throw Error("Unknown window.");
+  if (op !== "list" && (working || busy || voice)) throw Error("Finish the current conversation first.");
+  if (op === "new" || op === "open" || op === "delete") historyPending = false;
+  return chatHistory.action(op, id, title);
 });
 let usageRequest;
 setupHandler("usageLimits", (event) => {
