@@ -204,3 +204,12 @@
 #history-list small { display: block; margin-bottom: 5px; }
 #history-transcript { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 #history-toggle { font-size: 11px; margin: 3px 8px; }
+
+/* Equal, permanently visible wings; retain the original command sizing. */
+#performance, #history-panel { flex: 0 0 140px; min-width: 0; box-sizing: border-box; padding: 6px; }
+#history-panel { max-height: min(180px, var(--room)); font-size: 10px; }
+#history-panel strong { display: block; margin-bottom: 4px; }
+#history-panel button, #history-panel input { font-size: 10px; }
+#history-panel input { min-width: 0; }
+#performance { max-height: min(180px, var(--room)); overflow: auto; }
+#bar-content { align-self: start; }
