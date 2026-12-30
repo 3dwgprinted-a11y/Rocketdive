@@ -67,7 +67,7 @@ function fit() {
   setRoom();
   const scale = prefs?.barScale || 1;
   const width = Math.min(
-    wantedWidth() + ($("performance").hidden ? 0 : 106),
+    wantedWidth() + ($("performance").hidden ? 0 : 106) + ($("history-panel").hidden ? 0 : 220),
     Math.floor((screen.availWidth || Infinity) / scale),
   );
   panel.style.zoom = scale;
