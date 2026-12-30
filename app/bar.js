@@ -452,7 +452,8 @@ function finish({ kind, text, notice: problem }) {
   if (kind === "reply") {
     addBubble("assistant", text);
     show(voice ? "listening" : "idle");
-    showReply(text);
+    if ($("sheet").dataset.kind === "reply") closeSheet();
+    refresh();
     return announce(withoutMarks(text));
   }
   show("done", text);
@@ -1125,7 +1126,8 @@ sky.on("ui", async (name, data) => {
       // A reply that is still being written.
       mode = "working";
       said = tr("Answering");
-      showReply(data);
+      if ($("sheet").dataset.kind === "reply") closeSheet();
+      refresh();
       break;
     }
     case "replySpeaking":
