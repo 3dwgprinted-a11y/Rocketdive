@@ -36,3 +36,11 @@ test("local model state uses the selected manifest independently", (t) => {
   assert.notEqual(devices.get(catalog[0].id), devices.get(catalog[1].id));
   assert.throws(() => devices.get("../other"), /supported local model/);
 });
+
+ test("local GPU preference and context budget are passed to the runtime", () => {
+  for (const gpuAuto of [true, false]) {
+    const args = new ModelServer(".", ".", { gpuAuto }).args(1234, "/private");
+    assert.equal(args[args.indexOf("--n-gpu-layers") + 1], gpuAuto ? "auto" : "0");
+    assert.equal(args[args.indexOf("--ctx-size") + 1], "4096");
+  }
+});
