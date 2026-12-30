@@ -754,4 +754,15 @@ class Subscription {
     }
   }
 }
-module.exports = { Subscription, Server, command, inspect };
+async function readUsageLimits() {
+  const client = new Server();
+  try {
+    if (!(await client.account(false))) return null;
+    return require("./usage-limits").normalizeLimits(
+      await client.request("account/rateLimits/read"),
+    );
+  } finally {
+    client.close();
+  }
+}
+module.exports = { Subscription, Server, command, inspect, readUsageLimits };

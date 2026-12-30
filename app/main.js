@@ -1335,6 +1335,15 @@ handle("connector", async () => {
     );
   });
 });
+let usageRequest;
+setupHandler("usageLimits", (event) => {
+  if (!fromBar(event)) throw Error("Unknown window.");
+  if (provider() !== "chatgpt" || !configured()) return null;
+  usageRequest ??= codex.readUsageLimits().catch(() => null).finally(() => {
+    usageRequest = null;
+  });
+  return usageRequest;
+});
 handle("onDevice", async (action, id = "qwen3-vl-2b") => {
   const device = onDevice.get(id);
   if (action === "download") device.download();

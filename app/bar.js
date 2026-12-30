@@ -99,7 +99,48 @@ function setPaged(open) {
   paged = open;
   panel.classList.toggle("paged", paged && !voice);
 }
+let limitsRequested = 0;
+let limitsPending = false;
+let limitsEnabled = false;
+let limitsGeneration = 0;
+function showLimit(id, label, value) {
+  const node = $(id);
+  node.textContent = label + " " + (value ? value.remaining + "% left" : "—");
+  node.classList.toggle("low", value != null && value.remaining <= 10);
+  node.title = label + " allowance remaining" + (value?.resetsAt
+    ? " · Resets " + new Date(value.resetsAt * 1000).toLocaleString()
+    : value ? "" : " · Unavailable");
+}
+function syncLimits() {
+  const enabled = prefs?.provider === "chatgpt" && prefs.configured && !prefs.wayland;
+  $("usage-strip").hidden = !enabled || !$("settings").hidden || !!lesson;
+  if (enabled !== limitsEnabled) {
+    limitsEnabled = enabled;
+    limitsGeneration++;
+    limitsRequested = 0;
+    showLimit("usage-five", "5h", null);
+    showLimit("usage-week", "Week", null);
+  }
+  if (!enabled || limitsPending || Date.now() - limitsRequested < 60000) return;
+  const generation = limitsGeneration;
+  limitsPending = true;
+  limitsRequested = Date.now();
+  sky.invoke("usageLimits").then(
+    (data) => {
+      if (generation !== limitsGeneration) return;
+      showLimit("usage-five", "5h", data?.fiveHour);
+      showLimit("usage-week", "Week", data?.weekly);
+    },
+    () => {
+      if (generation !== limitsGeneration) return;
+      showLimit("usage-five", "5h", null);
+      showLimit("usage-week", "Week", null);
+    },
+  ).finally(() => { limitsPending = false; });
+}
+setInterval(syncLimits, 30000);
 function refresh() {
+  syncLimits();
   const typed = !!input.value.trim();
   const idle = mode === "idle";
   const speaking = replySpeaking && (idle || mode === "listening");
