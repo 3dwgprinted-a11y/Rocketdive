@@ -323,6 +323,9 @@ let config = {},
 let toBar = (...message) => bar.webContents.send(...message);
 const { manager, catalog: rocketCatalog } = require("./rocket-models");
 const rocketModels = manager();
+const qwenVoice = require("./qwen-voice");
+const replyEngine = () => config.replyEngine || (config.systemVoice ? "windows" : "emma");
+const qwenSpeaker = () => qwenVoice.validSpeaker(config.qwenSpeaker) ? config.qwenSpeaker : "ryan";
 const replyReader = require("./rocket-voice").createReader({
   folder: () =>
     path.join(
@@ -340,7 +343,7 @@ const replyReader = require("./rocket-voice").createReader({
   report: () =>
     ui("end", {
       kind: "reply",
-      text: "Emma could not play audio. Try the Windows voice in Settings > Voice.",
+      text: "The selected voice could not play audio. Try Emma or Windows voice in Settings > Voice.",
     }),
 });
 const ui = (name, data) => {
@@ -390,7 +393,8 @@ function end(kind, data) {
     kind,
     data,
     process.platform === "win32" && config.speakReplies === true,
-    config.systemVoice === true,
+    replyEngine() === "windows",
+    replyEngine() === "qwen" ? qwenSpeaker() : null,
   );
   ui("end", {
     kind,
@@ -1077,7 +1081,7 @@ function change(name, value) {
     throw Error("Turn on Voice first.");
   write(next);
   if (name === "oneWindow" || name === "shareControls") request = undefined;
-  if ((name === "speakReplies" && !value) || name === "systemVoice")
+  if ((name === "speakReplies" && !value) || ["systemVoice", "replyEngine", "qwenSpeaker"].includes(name))
     replyReader.stop();
   if (name === "gpuAuto") stop();
   if (name === "automaticUpdates") updates.schedule(false);
@@ -1151,6 +1155,9 @@ function settings() {
     voice: config.voice !== false,
     speakReplies: config.speakReplies === true,
     systemVoice: config.systemVoice === true,
+    replyEngine: replyEngine(),
+    qwenSpeaker: qwenSpeaker(),
+    qwenVoices: qwenVoice.voices,
     interruptSpeech: config.interruptSpeech !== false,
     gpuAuto: config.gpuAuto !== false,
     rocketCatalog,
@@ -1237,7 +1244,8 @@ setupHandler("previewEmma", (event) => {
     "reply",
     "Hello. Rocket Dive is ready. How can I help you today?",
     true,
-    config.systemVoice === true,
+    replyEngine() === "windows",
+    replyEngine() === "qwen" ? qwenSpeaker() : null,
   );
 });
 handle("account", (login) => account(login === true));

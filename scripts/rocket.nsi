@@ -18,7 +18,7 @@ Section
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\RocketDiveBeta" "DisplayName" "Rocket Dive Beta"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\RocketDiveBeta" "DisplayIcon" "$INSTDIR\rocket.ico"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\RocketDiveBeta" "UninstallString" '"$INSTDIR\Uninstall.exe"'
- MessageBox MB_YESNO "Open Rocket Dive? Quit OpenSky first to free the keyboard shortcut. After setup, open Settings > Voice to preview Emma." IDNO done
+ MessageBox MB_YESNO "Open Rocket Dive? Quit OpenSky first to free the keyboard shortcut. After setup, open Settings > Voice to choose and preview Emma or Qwen." IDNO done
  Exec '"$INSTDIR\RocketDive.exe"'
  done:
 SectionEnd

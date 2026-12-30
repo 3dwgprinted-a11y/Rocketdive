@@ -1,0 +1,60 @@
+name: RocketDive Windows beta installer
+on:
+  push:
+    branches: [beta-2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qwen:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile and smoke-test offline Qwen TTS
+        shell: pwsh
+        run: ./scripts/prepare-qwen.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qwen-windows-x64
+          path: Qwen/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+  installer:
+    needs: qwen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: qwen-windows-x64
+          path: Qwen
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y nsis
+          npm ci --ignore-scripts --no-audit
+          npm ci --prefix Emma --os=win32 --cpu=x64 --ignore-scripts --no-audit
+      - name: Test beta changes
+        run: node --test test/qwen-voice.test.js test/rocket-beta2.test.js test/usage-limits.test.js test/device-catalog.test.js
+      - name: Assemble the all-in-one Windows installer
+        run: |
+          python3 scripts/rocket-model.py
+          curl -fL https://github.com/saadkamal/opensky/releases/download/v0.9.21/Opensky-0.9.21-win-x64.zip -o ../win.zip
+          python3 scripts/rocket-package.py ../win.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RocketDive-Beta-Setup
+          path: dist/RocketDive-Beta-Setup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

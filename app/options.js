@@ -8,6 +8,8 @@ const options = {
   voice: flag,
   speakReplies: flag,
   systemVoice: flag,
+  replyEngine: (value) => ["emma", "qwen", "windows"].includes(value),
+  qwenSpeaker: require("./qwen-voice").validSpeaker,
   interruptSpeech: flag,
   gpuAuto: flag,
   autoListen: flag,
