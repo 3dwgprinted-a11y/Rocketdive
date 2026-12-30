@@ -441,19 +441,13 @@ const pages = {
       prefs.platform === "win32" &&
         row("Voice engine", "Both voices run offline.", segments(
           "Voice engine",
-          [["emma", "Emma"], ["qwen", "Qwen"], ["windows", "Windows"]],
+          [["emma", "Emma"], ["windows", "Windows"]],
           prefs.replyEngine,
           attempt((value) => set("replyEngine", value)),
         )),
-      prefs.platform === "win32" && prefs.replyEngine === "qwen" &&
-        choices("Qwen voice", (prefs.qwenVoices || []).map((v) => ({
-          value: v.id, title: v.title, detail: v.detail,
-        })), prefs.qwenSpeaker, attempt((value) => set("qwenSpeaker", value))),
       prefs.platform === "win32" &&
         opens("Preview voice",
-          prefs.replyEngine === "qwen"
-            ? (prefs.qwenVoices || []).find(v => v.id === prefs.qwenSpeaker)?.title || "Qwen"
-            : prefs.replyEngine === "windows" ? "Windows default" : "Emma · English (UK)",
+          prefs.replyEngine === "windows" ? "Windows default" : "Emma · English (UK)",
           quietly(() => sky.invoke("previewEmma")),
           { value: "Play" },
         ),
