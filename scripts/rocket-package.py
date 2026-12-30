@@ -29,18 +29,6 @@ for item in (native/'win32').iterdir():
  if item.name!='x64' and item.is_dir():shutil.rmtree(item)
 for target in [native/'win32/x64/onnxruntime_binding.node',voice/'model/onnx/model_quantized.onnx',voice/'node_modules/kokoro-js/voices/bf_emma.bin',voice/'node_modules/@img/sharp-win32-x64/lib/sharp-win32-x64.node']:
  assert target.is_file(),target
-qwen=P('Qwen')
-assert (qwen/'bin/qwen-tts.exe').is_file(), 'Run scripts/prepare-qwen.ps1 on Windows and copy its Qwen folder here'
-for name in ['LICENSE-engine','LICENSE-ggml','LICENSE-model','NOTICE']:
- assert (qwen/name).is_file(),name
-qwen_hashes={
- 'qwen-talker-0.6b-customvoice-Q4_K_M.gguf':'b3a7e6613d80f8a703c06267fc1e94d48ce91932ab82ab6e31c50f4ca4868e1e',
- 'qwen-tokenizer-12hz-Q4_K_M.gguf':'cf3788b4d50aaa665fb6e57c170396aae03a3555fea52d2b5d0cda902d658039',
-}
-for name,digest in qwen_hashes.items():
- with (qwen/'models'/name).open('rb') as f:
-  assert hashlib.file_digest(f,'sha256').hexdigest()==digest,name
-shutil.copytree(qwen,res/'Qwen')
 nsi=stage/'install.nsi'
 with nsi.open('w') as f:
  f.write(P('scripts/rocket.nsi').read_text())
