@@ -219,7 +219,7 @@ function show(next, text = "") {
   mode = next;
   said = text;
   hint = "";
-  if (!["idle", "listening"].includes(next)) closeSheet();
+  if (!["idle", "listening"].includes(next) && $("sheet").dataset.kind !== "reply") closeSheet();
   // A message that is still open has just been read out.
   if (next !== "listening") announce(text);
   else if ($("sheet").dataset.kind !== "notice") announce(tr("Listening"));
@@ -647,7 +647,7 @@ $("command").onsubmit = async (e) => {
   e.preventDefault();
   if (input.value.trim()) {
     clearTimeout(startErrorTimer);
-    closeSheet();
+    if ($("sheet").dataset.kind !== "reply") closeSheet();
     // Keep a rejected edit in place. Only the main process can end review.
     if (lesson?.editor) sky.send("command", input.value, lesson.editor);
     else {
