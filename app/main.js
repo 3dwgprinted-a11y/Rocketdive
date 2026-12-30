@@ -1337,6 +1337,11 @@ handle("connector", async () => {
     );
   });
 });
+const performanceStats = require("./performance-stats");
+setupHandler("performanceStats", (event) => {
+  if (!fromBar(event)) throw Error("Unknown window.");
+  return performanceStats.sample();
+});
 let usageRequest;
 setupHandler("usageLimits", (event) => {
   if (!fromBar(event)) throw Error("Unknown window.");
