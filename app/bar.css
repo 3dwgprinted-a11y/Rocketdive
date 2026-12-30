@@ -190,3 +190,9 @@
 }
 #usage-strip[hidden] { display: none; }
 #usage-strip span.low { color: var(--color-stop); }
+
+#bar { display: flex; }
+#bar-content { flex: 1; min-width: 0; }
+#performance { flex: 0 0 106px; box-sizing: border-box; padding: 7px; border-right: 1px solid var(--color-line); font-size: 10px; font-variant-numeric: tabular-nums; color: var(--color-text-2); }
+#performance span, #performance strong { display: block; line-height: 15px; white-space: nowrap; }
+#performance[hidden] { display: none; }
