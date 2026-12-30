@@ -27,7 +27,7 @@
     catch (e) { el("history-status").textContent = "History unavailable or conversation busy."; }
     finally { pending = false; }
   }
-  el("history-toggle").onclick = () => { const p = el("history-panel"); p.hidden = !p.hidden; el("history-toggle").setAttribute("aria-expanded", String(!p.hidden)); if (!p.hidden) action("list"); };
+  action("list");
   el("history-new").onclick = () => action("new");
   el("history-search").oninput = render;
   el("history-rename").onclick = () => action("rename", state?.active, el("history-title").value);
