@@ -262,6 +262,7 @@ class LocalVision {
         this.tr,
       );
     };
+    const inferenceStarted = Date.now();
     const response = await this.request(url, {
       method: "POST",
       redirect: "error",
@@ -303,6 +304,7 @@ class LocalVision {
       (reason !== undefined && reason !== "stop")
     )
       throw Error("The local model stopped before finishing its reply.");
+    require("./performance-stats").record(data, Date.now() - inferenceStarted);
     return message.content;
   }
   async ask(text, audio, pending) {
