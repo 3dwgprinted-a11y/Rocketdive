@@ -13,6 +13,13 @@
   </head>
   <body>
     <main id="bar" class="surface">
+      <aside id="performance" aria-label="Live performance">
+        <strong>Performance</strong>
+        <span id="perf-gpu">GPU —</span><span id="perf-vram">VRAM —</span>
+        <span id="perf-cpu">CPU —</span><span id="perf-ram">RAM —</span>
+        <span id="perf-time">Reply —</span><span id="perf-rate">Speed —</span>
+      </aside>
+      <div id="bar-content">
       <form id="command">
         <img src="../assets/icon.png" alt="" title="Drag to move Rocket Dive" />
         <canvas id="wave" hidden></canvas>
@@ -66,6 +73,7 @@
       </div>
       <section id="sheet" hidden></section>
       <section id="settings" hidden></section>
+      </div>
     </main>
     <div id="live" class="sr" role="status"></div>
     <script src="i18n.js"></script>
@@ -75,5 +83,6 @@
     <script src="screen-sample.js"></script>
     <script src="bar.js"></script>
     <script src="settings.js"></script>
+    <script src="performance-ui.js"></script>
   </body>
 </html>
