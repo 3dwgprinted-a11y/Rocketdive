@@ -4,8 +4,7 @@
   let pending = false;
   async function refreshPerformance() {
     const panel = el("performance");
-    panel.hidden = !el("settings").hidden || document.hidden || screen.availWidth < 420;
-    if (panel.hidden || pending) return;
+    if (document.hidden || pending) return;
     pending = true;
     try {
       const s = await sky.invoke("performanceStats");
