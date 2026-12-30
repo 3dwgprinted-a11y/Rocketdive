@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld("sky", {
         "settings",
         "usageLimits",
         "performanceStats",
+        "chatHistory",
         "rocketModels",
         "previewEmma",
         "set",
