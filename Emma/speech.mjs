@@ -1,12 +1,26 @@
 export function chunks(text) {
-  return (
-    String(text)
-      .replace(/https?:\/\/\S+/g, " link ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 5000)
-      .match(/.{1,200}(?:[.!?] |$)|.{1,200}(?: |$)|.{1,200}/gu) || []
-  );
+  const clean = String(text)
+    .replace(/https?:\/\/\S+/g, " link ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 5000);
+  const parts = [];
+  let rest = clean;
+  while (rest) {
+    const limit = parts.length ? 180 : 100;
+    const sentence = rest.match(/^.{1,180}?[.!?](?=\s|$)/u);
+    let end = sentence && sentence[0].length <= limit ? sentence[0].length : 0;
+    if (!end && rest.length <= limit) end = rest.length;
+    if (!end) {
+      const window = rest.slice(0, limit + 1);
+      const pause = Math.max(window.lastIndexOf(", "), window.lastIndexOf("; "));
+      end = pause >= 35 ? pause + 1 : window.lastIndexOf(" ");
+      if (end <= 0) end = limit;
+    }
+    parts.push(rest.slice(0, end).trim());
+    rest = rest.slice(end).trimStart();
+  }
+  return parts;
 }
 export function wav(samples, rate = 24000) {
   const b = Buffer.alloc(44 + 2 * samples.length);
@@ -48,11 +62,27 @@ export function speaker(generate, play, stopAudio, report) {
     const id = ticket;
     queue = queue
       .then(async () => {
-        for (const part of chunks(text)) {
+        const parts = chunks(text);
+        if (!parts.length || id !== ticket) return;
+        // Resolve errors as values so prefetch cannot reject unhandled.
+        const prepare = (part) =>
+          Promise.resolve().then(() => generate(part)).then(
+            (sound) => ({ sound }),
+            (error) => ({ error }),
+          );
+        let next = prepare(parts[0]);
+        for (let i = 0; i < parts.length; i++) {
+          const result = await next;
           if (id !== ticket) return;
-          const sound = await generate(part.trim());
+          if (result.error) throw result.error;
+          const playing = play(result.sound);
+          next = i + 1 < parts.length ? prepare(parts[i + 1]) : null;
+          try {
+            await playing;
+          } finally {
+            if (id !== ticket && next) await next;
+          }
           if (id !== ticket) return;
-          await play(sound);
         }
       })
       .catch(report);
