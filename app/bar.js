@@ -67,7 +67,7 @@ function fit() {
   setRoom();
   const scale = prefs?.barScale || 1;
   const width = Math.min(
-    wantedWidth() + 140 + 140,
+    wantedWidth(),
     Math.floor((screen.availWidth || Infinity) / scale),
   );
   panel.style.zoom = scale;
