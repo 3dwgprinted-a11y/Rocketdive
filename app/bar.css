@@ -190,3 +190,10 @@
 }
 #usage-strip[hidden] { display: none; }
 #usage-strip span.low { color: var(--color-stop); }
+
+/* Ephemeral conversation, independent of the persistent reply. */
+#live-chat { display: flex; flex-direction: column; gap: 3px; padding: 4px 9px 6px; }
+#live-chat[hidden], #bar:has(#settings:not([hidden])) #live-chat { display: none; }
+#live-chat .bubble { max-width: 84%; min-width: 0; padding: 3px 8px; border-radius: 9px; font-size: 11px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; background: #254c77; align-self: flex-start; animation: bubble-fade 20s linear forwards; }
+#live-chat .bubble.user { align-self: flex-end; background: #2865a3; }
+@keyframes bubble-fade { 0%, 95% { opacity: 1; } 100% { opacity: 0; } }

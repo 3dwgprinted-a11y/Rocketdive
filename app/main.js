@@ -422,6 +422,7 @@ let request,
   // Whether anything was said since listening began.
   heard = false;
 function rememberRequest(text) {
+  ui("chat-user", text);
   offers = [];
   working = true;
   request = {

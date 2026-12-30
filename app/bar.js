@@ -232,6 +232,27 @@ let updateRequest,
   buttons = [],
   // Whether somebody just said the name of one.
   named = false;
+// Keep only four temporary, single-line bubbles; never persist them.
+const liveChat = $("live-chat");
+const bubbleTimers = new Map();
+function removeBubble(node) {
+  clearTimeout(bubbleTimers.get(node));
+  bubbleTimers.delete(node);
+  node.remove();
+  liveChat.hidden = !liveChat.childElementCount;
+}
+function addBubble(role, text) {
+  if (typeof text !== "string" || !text.trim() || lesson) return;
+  const node = document.createElement("div");
+  node.className = "bubble " + role;
+  node.textContent = withoutMarks(text).replace(/\s+/g, " ").trim();
+  node.title = node.textContent;
+  node.setAttribute("aria-label", (role === "user" ? "You: " : "Rocket Dive: ") + node.textContent);
+  liveChat.append(node);
+  liveChat.hidden = false;
+  bubbleTimers.set(node, setTimeout(() => removeBubble(node), 20000));
+  while (liveChat.childElementCount > 4) removeBubble(liveChat.firstElementChild);
+}
 function answerUpdate(action = "dismiss") {
   if (updateRequest === undefined) return;
   sky.send("next", action, updateRequest);
@@ -429,6 +450,7 @@ function finish({ kind, text, notice: problem }) {
     return refresh();
   }
   if (kind === "reply") {
+    addBubble("assistant", text);
     show(voice ? "listening" : "idle");
     showReply(text);
     return announce(withoutMarks(text));
@@ -1094,6 +1116,9 @@ sky.on("ui", async (name, data) => {
       break;
     case "listening":
       if (voice) show("listening");
+      break;
+    case "chat-user":
+      addBubble("user", data);
       break;
     case "answering": {
       clearTimeout(startErrorTimer);
