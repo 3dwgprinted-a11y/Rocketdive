@@ -9,7 +9,11 @@ const script = [
   "$s=[System.Speech.Synthesis.SpeechSynthesizer]::new()",
   "try {$s.Speak($text)} finally {$s.Dispose()}",
 ].join("; ");
-function replyVoice(launch = spawn, root = process.env.SystemRoot) {
+function replyVoice(
+  launch = spawn,
+  root = process.env.SystemRoot,
+  beginPlayback = () => () => {},
+) {
   let active;
   function stop() {
     const old = active;
@@ -30,6 +34,7 @@ function replyVoice(launch = spawn, root = process.env.SystemRoot) {
       .replace(/\*\*([^*\n]+)\*\*/g, "$1")
       .replace(/^#{1,6}\s+/gm, "")
       .trim();
+    const finished = beginPlayback();
     try {
       const child = launch(
         join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
@@ -40,13 +45,22 @@ function replyVoice(launch = spawn, root = process.env.SystemRoot) {
       const clear = () => {
         if (active === child) active = undefined;
       };
-      child.once("error", clear);
-      child.once("close", clear);
+      child.once("error", () => {
+        if (!child.pid) {
+          clear();
+          finished();
+        }
+      });
+      child.once("close", () => {
+        clear();
+        finished();
+      });
       child.stdin.on("error", () => {
         if (active === child) stop();
       });
       child.stdin.end(clean, "utf8");
     } catch {
+      finished();
       stop();
     }
   }

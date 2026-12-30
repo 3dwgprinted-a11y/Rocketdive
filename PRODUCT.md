@@ -369,6 +369,8 @@ Opensky can only see and click if your computer allows it. Each system does this
 
 The bar is Opensky, most of the time. It’s a small strip near the top of the screen, 240 by 42, in the color of the night sky. It gets bigger only when it has something to show, and it shrinks back.
 
+**Rocket Dive Beta 2 (Windows):** The bar is scaled by 1.3 (312 by 55 at rest, rounded to whole window pixels), including its contents and expanded sheets. It remains top-center at idle, including after a wake session ends or a reply is closed. Escape or the shortcut still hides it. BAR-4’s temporary hiding for safe screen capture and desktop interactions is unchanged.
+
 Press <kbd>Ctrl</kbd> + <kbd>Space</kbd> (<kbd>⌃</kbd> <kbd>Space</kbd> on a Mac) and it opens and starts listening. Talk, or just type and it stops listening. Drag the Opensky icon to move the bar, including on GNOME with Wayland.
 
 | The bar is | When | Until |
@@ -420,7 +422,7 @@ Press <kbd>Ctrl</kbd> + <kbd>Space</kbd> (<kbd>⌃</kbd> <kbd>Space</kbd> on a M
 
 ## Voice
 
-Rocket Dive adds optional offline Emma replies on Windows. Speak replies is off by default. See ROCKET-DIVE.md.
+Rocket Dive adds optional offline Emma replies on Windows. Speak replies is off by default. In Beta 2, both microphone paths pause during speech synthesis and playback, through either Emma or the Windows system voice, then resume 500 ms after playback has ended if they were enabled. A stopped or replaced reply must exit before the cooldown begins. Stop, Escape and typed requests remain available; voice interruption of the reader is intentionally disabled. See ROCKET-DIVE.md.
 
 Voice works as soon as you install Opensky. A speech program called Whisper is inside the app and turns what you say into text on your computer. It’s free and works offline, and your AI only gets the text.
 

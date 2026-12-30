@@ -1,10 +1,52 @@
 const { fork, spawn } = require("node:child_process");
 const path = require("node:path");
 const { replyVoice } = require("./reply-voice");
-function createReader({ folder, report }) {
-  const windows = replyVoice();
+// Hold the listening gate until every playback process has really exited.
+// Stopping or replacing a reply alone does not mean its last sound is gone.
+function playbackGate(changed) {
+  let active = 0,
+    muted = false,
+    timer;
+  return {
+    get blocked() {
+      return muted;
+    },
+    begin() {
+      clearTimeout(timer);
+      active++;
+      if (!muted) {
+        muted = true;
+        changed(true);
+      }
+      let ended = false;
+      return () => {
+        if (ended) return;
+        ended = true;
+        if (--active) return;
+        timer = setTimeout(() => {
+          muted = false;
+          changed(false);
+        }, 500);
+        timer.unref?.();
+      };
+    },
+  };
+}
+
+function createReader({
+  folder,
+  report,
+  onPlayback = () => {},
+  launch = spawn,
+  forkWorker = fork,
+  systemRoot = process.env.SystemRoot,
+}) {
+  const gate = playbackGate(onPlayback);
+  const windows = replyVoice(launch, systemRoot, () => gate.begin());
   let worker,
     playback,
+    synthesised,
+    synthesisTimer,
     sequence = 0,
     idle;
   function stop() {
@@ -12,6 +54,9 @@ function createReader({ folder, report }) {
     windows.stop();
     playback?.kill();
     playback = null;
+    synthesised?.();
+    synthesised = null;
+    clearTimeout(synthesisTimer);
     if (worker?.connected) worker.send({ sequence }, () => {});
     clearTimeout(idle);
     if (worker) idle = setTimeout(close, 90000);
@@ -40,7 +85,7 @@ function createReader({ folder, report }) {
       "WINDIR",
     ])
       if (process.env[name]) env[name] = process.env[name];
-    const child = fork(path.join(folder(), "worker.mjs"), [], {
+    const child = forkWorker(path.join(folder(), "worker.mjs"), [], {
       env,
       windowsHide: true,
       stdio: ["ignore", "ignore", "ignore", "ipc"],
@@ -58,25 +103,39 @@ function createReader({ folder, report }) {
     child.on("message", ({ sequence: id, bytes, error }) => {
       if (worker !== child || sequence !== id) return;
       if (error || !bytes) return failed(id);
-      const player = (playback = spawn(
-        path.join(
-          process.env.SystemRoot,
-          "System32",
-          "WindowsPowerShell",
-          "v1.0",
-          "powershell.exe",
-        ),
-        [
-          "-NoProfile",
-          "-NonInteractive",
-          "-Command",
-          "$ErrorActionPreference='Stop';$m=[IO.MemoryStream]::new();[Console]::OpenStandardInput().CopyTo($m);$m.Position=0;$s=[Media.SoundPlayer]::new($m);$s.PlaySync()",
-        ],
-        { windowsHide: true, stdio: ["pipe", "ignore", "ignore"] },
-      ));
-      player.stdin.on("error", () => {});
-      player.on("error", () => failed(id));
+      const finished = gate.begin();
+      clearTimeout(synthesisTimer);
+      synthesised?.();
+      synthesised = null;
+      let player;
+      try {
+        player = playback = launch(
+          path.join(
+            systemRoot,
+            "System32",
+            "WindowsPowerShell",
+            "v1.0",
+            "powershell.exe",
+          ),
+          [
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "$ErrorActionPreference='Stop';$m=[IO.MemoryStream]::new();[Console]::OpenStandardInput().CopyTo($m);$m.Position=0;$s=[Media.SoundPlayer]::new($m);$s.PlaySync()",
+          ],
+          { windowsHide: true, stdio: ["pipe", "ignore", "ignore"] },
+        );
+      } catch {
+        finished();
+        return failed(id);
+      }
+      player.stdin.on("error", () => failed(id));
+      player.on("error", () => {
+        if (!player.pid) finished();
+        failed(id);
+      });
       player.on("close", (code) => {
+        finished();
         if (sequence !== id || worker !== child) return;
         playback = null;
         if (code !== 0) return failed(id);
@@ -93,9 +152,12 @@ function createReader({ folder, report }) {
       return;
     if (system) return windows.speak(kind, text, true);
     clearTimeout(idle);
+    synthesised = gate.begin();
     try {
       if (!worker) start();
       const id = sequence;
+      synthesisTimer = setTimeout(() => failed(id), 120000);
+      synthesisTimer.unref?.();
       worker.send({ sequence, text: text.slice(0, 5000) }, (err) => {
         if (err) failed(id);
       });
@@ -104,6 +166,9 @@ function createReader({ folder, report }) {
     }
   }
   return {
+    get blocked() {
+      return gate.blocked;
+    },
     stop,
     speak,
     dispose() {

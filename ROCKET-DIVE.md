@@ -5,9 +5,13 @@ This is an independent fork of [OpenSky 0.9.21](https://github.com/saadkamal/ope
 ## First run
 
 1. Run RocketDive-Beta-Setup.exe. Open Rocket Dive from the desktop and complete the AI and permission steps. Choose ChatGPT if you want to sign in, or use the original on-device setup. The new model manager is in the main settings after onboarding. The app uses its own preferences and has upstream automatic updates disabled.
-2. Open Settings → Voice → Preview voice. Emma (British English) is the default reader. Enable Speak replies to read completed replies aloud. It starts off for privacy. The microphone is a separate switch. Use headphones. The Windows voice switch selects your system voice instead.
-3. Ask a harmless question by typing. With the bar focused, Escape stops speech. A new request also stops playback. Interrupt on speech uses partial transcripts when available. It cannot guarantee instant hands-free interruption on every provider. Very long answers stop after 5,000 characters with Emma. The speech engine runs locally on the CPU in a hidden worker. Playback needs Windows PowerShell and a working audio device.
+2. Open Settings → Voice → Preview voice. Emma (British English) is the default reader. Enable Speak replies to read completed replies aloud. It starts off for privacy. The microphone is a separate switch. Beta 2 pauses microphone and wake-word recognition during spoken replies and for 500 ms after they finish. Headphones are optional but can still reduce room noise. The Windows voice switch selects your system voice instead.
+3. Ask a harmless question by typing. With the bar focused, Escape stops speech. A new request also stops playback. In Beta 2 voice interruption is disabled while the reader speaks so that it cannot hear itself. Use Stop, Escape or type a new request to interrupt playback. Very long answers stop after 5,000 characters with Emma. The speech engine runs locally on the CPU in a hidden worker. Playback needs Windows PowerShell and a working audio device.
 4. Before using desktop control, choose the strictest confirmation setting in Ask before. Test with a blank Notepad window. Check every proposed action. Screens and prompts can contain sensitive information.
+
+## Beta 2 interface
+
+On Windows, the top-center bar is 30% larger, with text, buttons, wave and sheets scaled together. It stays visible when idle and when you close a reply. Escape or the shortcut still hides it manually. It may briefly move out of the way for screen capture, a review, or a desktop action; the existing safe target checks are unchanged.
 
 ## Local AI
 

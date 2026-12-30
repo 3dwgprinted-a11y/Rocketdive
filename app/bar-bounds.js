@@ -5,8 +5,9 @@ const compact = { width: 240, height: 42 };
 // display edge may have to shift, but closing it should undo that shift.
 // Dragging either size establishes a new anchor on the current display.
 class BarBounds {
-  constructor(now = () => performance.now()) {
+  constructor(now = () => performance.now(), scale = 1) {
     this.now = now;
+    this.scale = scale;
     this.since = -Infinity;
   }
 
@@ -51,11 +52,26 @@ class BarBounds {
     return this.last && { center: this.center, top: this.last.y };
   }
 
-  place(area, current, size = compact) {
+  scaled(width, height) {
+    return {
+      width: Math.ceil(width * this.scale),
+      height: Math.ceil(height * this.scale),
+    };
+  }
+
+  place(area, current, size = this.scaled(compact.width, compact.height)) {
     const within = (value, low, high) =>
       Math.min(high, Math.max(low, Math.ceil(value)));
-    const width = within(size.width, 180, Math.min(area.width, 480));
-    const height = within(size.height, compact.height, area.height - 24);
+    const width = within(
+      size.width,
+      Math.ceil(180 * this.scale),
+      Math.min(area.width, Math.ceil(480 * this.scale)),
+    );
+    const height = within(
+      size.height,
+      Math.ceil(compact.height * this.scale),
+      area.height - 24,
+    );
     if (!current) {
       this.center = area.x + area.width / 2;
       this.top = area.y + 7;

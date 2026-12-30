@@ -329,6 +329,14 @@ const replyReader = require("./rocket-voice").createReader({
       app.isPackaged ? process.resourcesPath : path.resolve(__dirname, ".."),
       "Emma",
     ),
+  onPlayback: (blocked) => {
+    if (blocked) {
+      // Discard audio already buffered by either listener before playback.
+      wake.stop();
+      live?.speech?.reset?.();
+    }
+    ui("replySpeaking", blocked);
+  },
   report: () =>
     ui("end", {
       kind: "reply",
@@ -890,7 +898,13 @@ function goAway(gone) {
   refreshSettings();
 }
 async function awaken() {
-  const free = () => waits() && !voice && !busy && !reviewing() && !lesson;
+  const free = () =>
+    waits() &&
+    !replyReader.blocked &&
+    !voice &&
+    !busy &&
+    !reviewing() &&
+    !lesson;
   if (!free() || (await locked()) || !free()) return wake.stop();
   if (wake.woken) choose("listen");
 }
@@ -902,9 +916,11 @@ function settle() {
   settleTimer = setTimeout(() => {
     if (!called || !voice || busy || reviewing()) return;
     if (offers.length || naming || numbers.active) return;
+    // A long spoken reply must finish before the wake session goes idle.
+    if (replyReader.blocked) return settle();
     const read = ["reply", "notice", "note"].includes(ending);
     stop();
-    if (!read && !bar.isDestroyed()) hideBar();
+    if (!windows && !read && !bar.isDestroyed()) hideBar();
   }, 10000);
 }
 let numberedEpoch;
@@ -1148,6 +1164,7 @@ function settings() {
     onboarded: !!config.onboarded,
     setupStep: config.setupStep || "",
     platform: process.platform,
+    barScale: layout.scale,
     hypr: !!driver.hypr,
     gnome: !!driver.gnome,
     permissions: permissionState(),
@@ -1653,7 +1670,7 @@ setupHandler("testAccess", async (event) => {
     checkingComputer = false;
   }
 });
-const layout = new BarBounds();
+const layout = new BarBounds(undefined, windows ? 1.3 : 1);
 const trimBar = () => {
   if (!windows || !layout.last) return;
   const { scaleFactor } = screen.getDisplayMatching(bar.getBounds());
@@ -3910,7 +3927,7 @@ ipcMain.on("resize", (event, width, height) => {
     !Number.isFinite(height)
   )
     return;
-  position({ width, height });
+  position(layout.scaled(width, height));
 });
 ipcMain.on("stop", (event, reason) => {
   if (setup?.trial)
@@ -3926,7 +3943,8 @@ ipcMain.on("hide", () => {
   stop();
   if (!bar.isDestroyed()) hideBar();
 });
-ipcMain.on("audio", (_, bytes) => {
+ipcMain.on("audio", (event, bytes) => {
+  if (event.sender !== bar?.webContents || replyReader.blocked) return;
   if (setup?.trial) return setup.audio(bytes);
   if (!voice) return;
   // While a question is open, nothing said reaches the AI.
@@ -3935,7 +3953,12 @@ ipcMain.on("audio", (_, bytes) => {
     for (const part of wake.follow(bytes, live.rate || 24000)) live.audio(part);
 });
 ipcMain.on("wake", (event, bytes) => {
-  if (event.sender === bar?.webContents && earOpen) wake.push(bytes);
+  if (
+    event.sender === bar?.webContents &&
+    earOpen &&
+    !replyReader.blocked
+  )
+    wake.push(bytes);
 });
 ipcMain.handle("voice", async (event, automatic = false, trialId) => {
   if (event.sender !== bar?.webContents) return;
@@ -4725,7 +4748,7 @@ else
         showing: () => pointing,
       });
     if (mac) redraw = new Redraw(overlay, coverScreen);
-    bar = windowFor("bar", compact);
+    bar = windowFor("bar", layout.scaled(compact.width, compact.height));
     if (windows) trueFocus(bar, () => driver.active());
     toBar = mail(bar.webContents);
     visibility = new Visibility(bar, driver, driver.leaving && barLeaves);
@@ -4871,10 +4894,14 @@ else
       displayChanged(event, display);
     });
     if (manyScreens || waylandOnly) screen.on("display-added", displayChanged);
-    // A login launch waits in the tray; the shortcut and tray menu still work.
+    // On Windows show the idle bar at login without focusing it or starting
+    // a voice session. Other platforms retain their quiet tray launch.
     bar.once("ready-to-show", () => {
       barReady = true;
-      if (startedAtLogin) return;
+      if (startedAtLogin) {
+        if (windows && config.onboarded) visibility.show();
+        return;
+      }
       if (!waylandOnly && !config.onboarded)
         return setup.open(config.setupStep || "welcome");
       if (process.argv.includes("--settings") && !waylandOnly)

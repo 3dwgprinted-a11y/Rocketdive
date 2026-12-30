@@ -441,7 +441,7 @@ const pages = {
       prefs.platform === "win32" &&
         toggles(
           "Speak replies",
-          "Read answers aloud. Use headphones with an open microphone.",
+          tr("Read answers aloud. Listening pauses until speech has finished."),
           prefs.speakReplies === true,
           attempt((on) => set("speakReplies", on)),
         ),
@@ -460,13 +460,6 @@ const pages = {
           prefs.systemVoice ? "Windows default" : "Emma · English (UK)",
           quietly(() => sky.invoke("previewEmma")),
           { value: "Play" },
-        ),
-      prefs.platform === "win32" &&
-        toggles(
-          "Interrupt on speech",
-          "Stop reading when a partial transcript arrives",
-          prefs.interruptSpeech !== false,
-          attempt((on) => set("interruptSpeech", on)),
         ),
       toggles(
         tr("Voice"),

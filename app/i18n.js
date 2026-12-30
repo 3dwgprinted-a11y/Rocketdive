@@ -460,6 +460,9 @@ const korean = {
   "Recording, {now} of {total}": "녹화 중, {now} / {total}",
   Answer: "답변",
   Answering: "답변 중",
+  Speaking: "말하는 중",
+  "Read answers aloud. Listening pauses until speech has finished.":
+    "답변을 소리 내어 읽습니다. 말하기가 끝날 때까지 듣기를 일시 중지합니다.",
   "Press + below the list, then choose Opensky. Finder shows where it is.":
     "목록 아래의 +를 누르고 Opensky를 선택하세요. Finder에서 위치를 보여 줍니다.",
   "Drag Opensky into the list": "Opensky를 목록으로 끌어다 놓으세요",
@@ -1538,6 +1541,9 @@ const simplifiedChinese = {
   "Recording, {now} of {total}": "正在录制，{now} / {total}",
   Answer: "回答",
   Answering: "正在回答",
+  Speaking: "正在朗读",
+  "Read answers aloud. Listening pauses until speech has finished.":
+    "朗读回复。朗读结束后恢复聆听。",
   "Press + below the list, then choose Opensky. Finder shows where it is.":
     "点按列表下方的 +，然后选择 Opensky。访达会显示它的位置。",
   "Drag Opensky into the list": "将 Opensky 拖到列表中",
@@ -2614,6 +2620,9 @@ const traditionalChinese = {
   "Recording, {now} of {total}": "正在錄製，{now} / {total}",
   Answer: "回答",
   Answering: "正在回答",
+  Speaking: "正在朗讀",
+  "Read answers aloud. Listening pauses until speech has finished.":
+    "朗讀回覆。朗讀結束後恢復聆聽。",
   "Press + below the list, then choose Opensky. Finder shows where it is.":
     "按一下清單下方的 +，然後選擇 Opensky。Finder 會顯示它的位置。",
   "Drag Opensky into the list": "將 Opensky 拖到清單中",

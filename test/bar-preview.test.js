@@ -1727,3 +1727,70 @@ test("without a microphone it doesn't keep asking for one", async () => {
   assert.equal(asked, 1);
   assert.equal(text("sheet"), "", "nobody asked, so it says nothing");
 });
+
+test("the Windows bar scales up, clears a reply without hiding, and honors Escape", async () => {
+  const { ui, get, sent, key } = loadBar({
+    prefs: { platform: "win32", barScale: 1.3 },
+  });
+  await ui("end", { kind: "reply", text: "Hello." });
+  assert.equal(get("bar").style.zoom, 1.3);
+  get("close-reply").onclick();
+  assert.equal(get("sheet").hidden, true);
+  assert.deepEqual(sent, []);
+  key({ key: "Escape" });
+  assert.deepEqual(sent, [["hide"]]);
+});
+
+test("reply playback disables and restores an already open microphone", async (t) => {
+  const track = { stop: t.mock.fn() };
+  const { submit, ui, get, sent, processors } = loadBar({
+    getUserMedia: async () => ({
+      getAudioTracks: () => [track],
+      getTracks: () => [track],
+    }),
+  });
+  t.after(() => ui("reset"));
+  await submit();
+  const data = new ArrayBuffer(960);
+  processors[0].port.onmessage({ data });
+  await ui("replySpeaking", true);
+  assert.equal(track.enabled, false);
+  assert.equal(get("wave").hidden, true);
+  assert.equal(get("words").textContent, "Speaking");
+  assert.equal(get("stop").hidden, false);
+  processors[0].port.onmessage({ data });
+  assert.deepEqual(sent, [["audio", data]]);
+  await ui("replySpeaking", false);
+  assert.equal(track.enabled, true);
+  assert.equal(get("wave").hidden, false);
+  processors[0].port.onmessage({ data });
+  assert.deepEqual(sent, [["audio", data], ["audio", data]]);
+});
+
+test("reply playback closes the wake microphone and resumes the opted-in listener", async () => {
+  const tracks = [];
+  const { ui, processors, sent } = loadBar({
+    prefs: { waits: true },
+    getUserMedia: async () => {
+      const track = { stop() { track.stopped = true; } };
+      tracks.push(track);
+      return { getAudioTracks: () => [track], getTracks: () => [track] };
+    },
+  });
+  await ui("busy", false);
+  await new Promise(setImmediate);
+  assert.equal(processors.length, 1);
+  const data = new ArrayBuffer(640);
+  processors[0].port.onmessage({ data });
+  await ui("replySpeaking", true);
+  assert.equal(tracks[0].stopped, true);
+  processors[0].port.onmessage({ data });
+  assert.deepEqual(sent, [["wake", data]]);
+  await ui("replySpeaking", false);
+  await new Promise(setImmediate);
+  assert.equal(processors.length, 2);
+  processors[1].port.onmessage({ data });
+  assert.deepEqual(sent, [["wake", data], ["wake", data]]);
+  await ui("busy", true);
+  assert.equal(tracks[1].stopped, true);
+});

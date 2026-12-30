@@ -19,6 +19,7 @@ let prefs,
   over = false,
   voice = false,
   audioReady = false,
+  replySpeaking = false,
   busy = false,
   stream,
   context,
@@ -64,7 +65,12 @@ function resize(width, height) {
 }
 function fit() {
   setRoom();
-  const width = wantedWidth();
+  const scale = prefs?.barScale || 1;
+  const width = Math.min(
+    wantedWidth(),
+    Math.floor((screen.availWidth || Infinity) / scale),
+  );
+  panel.style.zoom = scale;
   panel.style.width = width + "px";
   const height = panel.offsetHeight;
   if (!height) return;
@@ -76,7 +82,10 @@ new ResizeObserver(fit).observe(panel);
 // Moving to a shorter display can leave the panel itself unchanged. Fit
 // open pages on a screen change and read the work area when opening one.
 function setRoom() {
-  const room = Math.max(160, (screen.availHeight || 800) - 24);
+  const room = Math.max(
+    160,
+    ((screen.availHeight || 800) - 24) / (prefs?.barScale || 1),
+  );
   panel.style.setProperty("--room", room + "px");
 }
 setRoom();
@@ -93,8 +102,9 @@ function setPaged(open) {
 function refresh() {
   const typed = !!input.value.trim();
   const idle = mode === "idle";
+  const speaking = replySpeaking && (idle || mode === "listening");
   const running =
-    voice || busy || ["listening", "working", "waiting"].includes(mode);
+    voice || busy || speaking || ["listening", "working", "waiting"].includes(mode);
   const recording = mode === "recording";
   panel.classList.toggle(
     "wide",
@@ -113,16 +123,18 @@ function refresh() {
     ? lesson.editor
       ? tr("Edit workflow…")
       : tr("Learning · {count}/8", { count: lesson.count })
-    : hasReply
-      ? tr("Ask a follow-up…")
-      : hint || (prefs?.oneWindow ? tr("One window only") : tr("Ask Rocket Dive…"));
+    : speaking
+      ? tr("Speaking")
+      : hasReply
+        ? tr("Ask a follow-up…")
+        : hint || (prefs?.oneWindow ? tr("One window only") : tr("Ask Rocket Dive…"));
   closeReply.hidden = !!lesson || !hasReply || !idle || running;
   closeReply.title = tr("Close");
   closeReply.setAttribute("aria-label", closeReply.title);
-  $("words").hidden = idle || (mode === "listening" && !said);
-  $("words").textContent = said;
+  $("words").hidden = idle || (mode === "listening" && !said && !speaking);
+  $("words").textContent = speaking ? tr("Speaking") : said;
   $("rec").hidden = !recording;
-  $("wave").hidden = mode !== "listening";
+  $("wave").hidden = mode !== "listening" || speaking;
   const open = !$("settings").hidden;
   // While somebody speaks, a hint can take its place next to Stop.
   $("gear").hidden = !idle || !!prefs?.wayland || (open && voice);
@@ -138,7 +150,9 @@ function refresh() {
   const voiceOff =
     !!lesson || prefs?.oneWindow || prefs?.wayland || prefs?.voice === false;
   $("go").hidden =
-    running || recording || ["paused", "done"].includes(mode)
+    (running && !(speaking && idle && typed)) ||
+    recording ||
+    ["paused", "done"].includes(mode)
       ? true
       : voiceOff && !typed;
   $("go").classList.toggle("mic", !typed);
@@ -146,7 +160,7 @@ function refresh() {
   $("go").replaceChildren(draw(typed ? "send" : "mic"));
   $("go").title = tr(typed ? "Send" : "Start listening");
   $("go").setAttribute("aria-label", $("go").title);
-  if (mode === "listening") wave.start();
+  if (mode === "listening" && !speaking) wave.start();
   else wave.stop();
   wait();
   // The button that had the keyboard may just have gone.
@@ -452,7 +466,7 @@ let ear = null,
 function wait() {
   if (starting === version) return;
   if (!prefs?.waits) earless = false;
-  if (prefs?.waits && !voice && !busy && !lesson && !earless) {
+  if (prefs?.waits && !replySpeaking && !voice && !busy && !lesson && !earless) {
     if (!ear) openEar();
   } else closeEar();
 }
@@ -474,7 +488,8 @@ async function openEar() {
     if (!wanted()) return closeEar(mine);
     mine.stream.getAudioTracks()[0].onended = failed;
     mine.context = new AudioContext({ sampleRate: 16000 });
-    const receive = (data) => wanted() && sky.send("wake", data);
+    const receive = (data) =>
+      wanted() && !replySpeaking && sky.send("wake", data);
     await readBlocks(mine.context, mine.stream, { receive, failed, wanted });
   } catch {
     failed();
@@ -527,6 +542,7 @@ async function startVoice(automatic, trialId) {
   const track = mic.getAudioTracks()[0];
   if (!track || track.readyState === "ended") return audioFailed();
   track.onended = audioFailed;
+  track.enabled = !replySpeaking;
   // Even complete silence produces a block every 20 ms. Start the deadline
   // after permission is granted, and avoid scheduling a timer per block.
   let lastBlock = performance.now();
@@ -549,6 +565,7 @@ async function startVoice(automatic, trialId) {
       audioReady = true;
       refresh();
     }
+    if (replySpeaking) return;
     wave.set(loudness(data));
     sky.send("audio", data);
   }
@@ -671,7 +688,7 @@ closeReply.onclick = () => {
   if (closeReply.hidden || $("sheet").dataset.kind !== "reply") return;
   closeSheet();
   refresh();
-  sky.send("hide");
+  if (prefs?.platform !== "win32") sky.send("hide");
 };
 $("stop").onclick = () => sky.send("stop");
 $("carry").onclick = () => sky.send("next", "carry");
@@ -1028,8 +1045,20 @@ sky.on("ui", async (name, data) => {
       showReply(data);
       break;
     }
+    case "replySpeaking":
+      replySpeaking = data === true;
+      // Retain a live session, but stop microphone samples reaching either
+      // listener. A microphone opened during speech is disabled as well.
+      for (const mic of [stream, handover?.stream])
+        for (const track of mic?.getAudioTracks() || [])
+          track.enabled = !replySpeaking;
+      if (replySpeaking) closeEar();
+      if (voice || mode === "idle")
+        announce(tr(replySpeaking ? "Speaking" : voice ? "Listening" : "Ready"));
+      refresh();
+      break;
     case "partial":
-      if (mode === "listening") {
+      if (mode === "listening" && !replySpeaking) {
         waiting = false;
         said = data;
         refresh();
