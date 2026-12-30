@@ -205,13 +205,6 @@ const pages = {
     return [
       section("ai", tr("Your AI"), aiLine()),
       section(
-        "rocket",
-        "Local models",
-        prefs.provider === "ollama"
-          ? prefs.model
-          : "Gemma 4 · Qwen3.5 · Ollama",
-      ),
-      section(
         "voice",
         tr("Voice"),
         !prefs.voice
@@ -419,7 +412,7 @@ const pages = {
       opens("ChatGPT", tr("Uses the plan you already have"), setup("chatgpt")),
       opens(
         tr("On {computer}", { computer: here() }),
-        tr("Private and free. One 1.9 GB download."),
+        tr("Choose Gemma 4 or Qwen 3.5. Runs privately."),
         setup("local"),
       ),
       router,
@@ -776,95 +769,11 @@ const pages = {
       ),
     ];
   },
-  rocket() {
-    const container = h("div");
-    const state = h("p.tip", { role: "status" }, "Checking Ollama…");
-    const render = async (act = "list", id) => {
-      try {
-        if (act === "pull") {
-          state.textContent = "Downloading " + id + "…";
-          container.replaceChildren(
-            btn("sec", "Cancel download", () => render("cancel")),
-          );
-        }
-        const result = await sky.invoke("rocketModels", act, id);
-        const entries = [...(prefs.rocketCatalog || [])];
-        for (const model of result.installed)
-          if (!entries.some((m) => m.id === model))
-            entries.push({ id: model, title: model, size: "" });
-        const rows = entries.map((m) => {
-          const installed = result.installed.includes(m.id);
-          const current =
-            prefs.provider === "ollama" && prefs.model === m.id && installed;
-          return opens(
-            m.title,
-            installed ? m.id : "Download · " + m.size,
-            quietly(async () => {
-              if (current) return;
-              if (!installed) return render("pull", m.id);
-              state.textContent = "Checking vision support…";
-              try {
-                await connect("ollama", m.id);
-              } finally {
-                state.textContent = "Only local vision models can be selected.";
-              }
-            }),
-            {
-              value: current ? "Active" : installed ? "Use" : "Get",
-              disabled: !!result.active || current,
-            },
-          );
-        });
-        container.replaceChildren(...rows);
-        state.textContent = result.active
-          ? "Downloading " + result.active + "…"
-          : "Only local vision models can be selected. Downloads use the internet.";
-        if (result.active)
-          container.append(
-            btn("sec", "Cancel download", () => render("cancel")),
-          );
-      } catch (e) {
-        state.textContent =
-          act === "list"
-            ? "Install and start Ollama for Windows, then refresh."
-            : "Request stopped or failed. Refresh to check installed models.";
-        container.replaceChildren();
-      }
-    };
-    render();
-    return [
-      tip(
-        "Choose a model for offline AI. To return to ChatGPT, open Your AI → Switch.",
-      ),
-      state,
-      container,
-      toggles(
-        "GPU acceleration",
-        "Automatic when available. Off requests CPU only.",
-        prefs.gpuAuto !== false,
-        attempt((on) => set("gpuAuto", on)),
-      ),
-      tip(
-        "Idle models unload after two minutes. Switching releases the previous model.",
-      ),
-      two(
-        btn("sec", "Refresh", () => render()),
-        btn(
-          "sec",
-          "Get Ollama",
-          quietly(() =>
-            sky.invoke("openLink", "https://ollama.com/download/windows"),
-          ),
-        ),
-      ),
-    ];
-  },
 };
 const titles = {
   ai: ["Your AI", "main"],
   models: ["More models", "ai"],
   switch: ["Switch AI", "ai"],
-  rocket: ["Local models", "main"],
   voice: ["Voice", "main"],
   language: ["Language", "voice"],
   ask: ["Ask before", "main"],

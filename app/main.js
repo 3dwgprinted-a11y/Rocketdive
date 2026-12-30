@@ -120,7 +120,7 @@ const { serviceName, isLive } = require("./ai");
 const { Hotkey, labels } = require("./hotkey");
 const { useConnectorFolder, installConnector } = require("./connector");
 const codex = require("./codex");
-const { OnDevice } = require("./on-device");
+const { DeviceModels, catalog: deviceCatalog } = require("./on-device");
 const { Setup } = require("./setup-window");
 const { Presence } = require("./presence");
 const { normalizeBaseUrl } = require("./gateway-url");
@@ -1154,6 +1154,7 @@ function settings() {
     interruptSpeech: config.interruptSpeech !== false,
     gpuAuto: config.gpuAuto !== false,
     rocketCatalog,
+    deviceCatalog,
     autoListen: listensOnOpen(config, {
       voiceHere: !!whisper && !setUpBefore(config),
       direct: hearsDirectly(),
@@ -1334,10 +1335,11 @@ handle("connector", async () => {
     );
   });
 });
-handle("onDevice", async (action) => {
-  if (action === "download") onDevice.download();
-  else if (action === "cancel") await onDevice.cancel();
-  return onDevice.state();
+handle("onDevice", async (action, id = "qwen3-vl-2b") => {
+  const device = onDevice.get(id);
+  if (action === "download") device.download();
+  else if (action === "cancel") await device.cancel();
+  return onDevice.state(id);
 });
 handle("shortcut", async (action, value) => {
   if (action === "record") return hotkey.pause();
@@ -1383,6 +1385,8 @@ handle("connect", async (choice) => {
   // Check the form first, so a key is only ever sent to its own service.
   const original = config;
   let next = prepare();
+  if (connection === "here" && !onDevice.get(model).complete())
+    throw Error("Download the selected model first.");
   if (connection === "ollama") {
     await require("./local-services").verifyOllama(
       model,
@@ -1453,6 +1457,11 @@ handle("connect", async (choice) => {
   const before = reviewMode();
   const previous =
     provider() === "ollama" ? modelSettings(config, providerEnv).ollama : null;
+  const currentDevice = onDevice?.active;
+  if (currentDevice && (connection !== "here" || currentDevice !== model)) {
+    onDevice.get(currentDevice).server.close();
+    onDevice.active = null;
+  }
   write(next);
   if (previous && (connection !== "ollama" || previous !== model))
     rocketModels.unload(previous).catch(() => {});
@@ -3652,6 +3661,7 @@ function connect() {
         beforeNextStep = showStop();
     }, 600);
   }
+  const deviceModel = modelSettings(config, providerEnv).here;
   const client = new Client(key, {
     prepare,
     tr: trace,
@@ -3661,8 +3671,8 @@ function connect() {
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     ...(mode === "here"
       ? {
-          server: () => onDevice.start(),
-          restart: (url) => onDevice.server.restart(url),
+          server: () => onDevice.start(deviceModel),
+          restart: (url) => onDevice.get(deviceModel).server.restart(url),
           pace: privatePace,
           smaller: (frame) =>
             jpeg(nativeImage.createFromDataURL(frame), 78, 1024),
@@ -4787,7 +4797,7 @@ else
       const refresh = () => followProxy(provider());
       refresh();
       app.on("browser-window-focus", refresh);
-      onDevice = new OnDevice({
+      onDevice = new DeviceModels({
         programs: packagedPrograms("llama"),
         translated: windows && app.runningUnderARM64Translation,
         folder: path.join(app.getPath("userData"), "models"),

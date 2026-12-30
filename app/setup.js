@@ -366,7 +366,7 @@ const screens = {
           "",
           "here",
           tr("Keep it on {computer}", { computer: here() }),
-          tr("Private and free. One 1.9 GB download."),
+          tr("Choose Gemma 4 or Qwen 3.5. Runs privately."),
           "local",
         ),
         way(
@@ -502,14 +502,18 @@ const screens = {
   async local() {
     const memory = line("", tr("Enough memory"), " ");
     const storage = line("", tr("Enough storage"), " ");
-    const model = line(
-      "",
-      "Qwen3-VL 2B",
-      tr(
-        "Good at questions and simple steps. ChatGPT does better at longer tasks.",
-      ),
-      "1.9 GB",
-    );
+    const catalog = prefs.deviceCatalog;
+    const initial = catalog.find((item) => item.id === prefs.models?.here) || catalog[0];
+    let selected = initial.id;
+    const picker = h("select.field", {
+      "aria-label": tr("Model"),
+      onchange: () => {
+        selected = picker.value;
+        change("check");
+      },
+    }, ...catalog.map((item) => h("option", { value: item.id }, item.title)));
+    picker.value = selected;
+    const model = line("", tr("Model"), "", " ");
     const bar = h("i");
     const next = primary(tr("Download"), null, { disabled: true });
     const cancel = link(tr("Cancel"), () => change("cancel"));
@@ -523,19 +527,19 @@ const screens = {
         description,
         true,
       ),
-      h(".card.in.d2", null, memory, storage, model, h(".prog", null, bar)),
+      h(".card.in.d2", null, picker, memory, storage, model, h(".prog", null, bar)),
       foot(cancel, next),
     );
     const mine = token;
     let busy = false;
     const working = (value) => {
-      busy = cancel.disabled = next.disabled = value;
+      busy = picker.disabled = cancel.disabled = next.disabled = value;
     };
     const change = async (action) => {
       if (busy || mine !== token) return;
       working(true);
       try {
-        const state = await sky.invoke("onDevice", action);
+        const state = await sky.invoke("onDevice", action, selected);
         if (mine !== token) return;
         working(false);
         $("sub").textContent = description;
@@ -550,7 +554,7 @@ const screens = {
     };
     const gb = (bytes) => (bytes / 1e9).toFixed(1);
     const update = (state) => {
-      if (mine !== token) return;
+      if (mine !== token || state.id !== selected) return;
       const { memory: ram, storage: free, needs } = state;
       memory.querySelector("small").textContent = tr("Needs {size} GB", {
         size: needs.memory,
@@ -569,6 +573,7 @@ const screens = {
       bar.style.width = (100 * state.done) / (state.total || 1) + "%";
       const active = state.state === "getting" || state.state === "checking";
       cancel.hidden = !active;
+      picker.disabled = active;
       const amount = tr("{done} of {total} GB", {
         done: gb(state.done),
         total: gb(state.total),
@@ -577,12 +582,14 @@ const screens = {
         model.state("ok", tr("Ready"));
         bar.style.width = "100%";
         next.textContent = tr("Continue");
+        next.disabled = false;
         next.onclick = use;
       } else if (active) {
         model.state("go", state.state === "checking" ? tr("Checking") : amount);
-        next.textContent = tr("Continue while it downloads");
-        next.onclick = use;
+        next.textContent = tr("Downloading");
+        next.disabled = true;
       } else {
+        next.disabled = busy;
         const refused = state.state === "certificate";
         const stopped =
           refused || ["stopped", "failed", "changed"].includes(state.state);
@@ -602,7 +609,7 @@ const screens = {
         );
         if (!state.supported) {
           $("sub").textContent = tr(
-            "This needs the Rocket Dive app for macOS or Windows. Connect Ollama or another server instead.",
+            "This needs the Rocket Dive app for macOS or Windows. Choose another connection instead.",
           );
           next.textContent = tr("Choose another way");
           next.onclick = () => go("ai");
@@ -622,9 +629,10 @@ const screens = {
       try {
         const saved = await sky.invoke("connect", {
           connection: "here",
-          model: "qwen3-vl-2b",
+          model: selected,
         });
         if (mine !== token) return;
+        if (!saved) { working(false); return; }
         prefs = saved;
       } catch (error) {
         if (mine !== token) return;

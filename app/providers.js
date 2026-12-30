@@ -1,5 +1,6 @@
 const { languageCode } = require("./languages");
 const { localModel, studioId } = require("./local-services");
+const { findModel } = require("./on-device");
 const { normalizeBaseUrl } = require("./gateway-url");
 // “clicks” is from earlier versions. Settings no longer offers it.
 const reviewModes = ["matters", "all", "never"];
@@ -175,7 +176,8 @@ function readKey(id, config, storage, env = process.env) {
 function validModel(id, model) {
   if (typeof model !== "string") return false;
   if (id === "studio") return studioId(model);
-  if (id === "minicpm" || id === "here") return model === defaults[id];
+  if (id === "here") return !!findModel(model);
+  if (id === "minicpm") return model === defaults[id];
   // A custom ID is sent as a JSON string. Gateways can use names like @org/model+vision.
   if (id === "custom")
     return !!model.trim() && /^[^\p{Cc}]{1,256}$/u.test(model);
