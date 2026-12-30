@@ -1,7 +1,6 @@
 const { fork, spawn } = require("node:child_process");
 const path = require("node:path");
 const { replyVoice } = require("./reply-voice");
-const qwen = require("./qwen-voice");
 // Hold the listening gate until every playback process has really exited.
 // Stopping or replacing a reply alone does not mean its last sound is gone.
 function playbackGate(changed) {
@@ -36,7 +35,6 @@ function playbackGate(changed) {
 
 function createReader({
   folder,
-  qwenFolder = () => path.join(folder(), "..", "Qwen"),
   report,
   onPlayback = () => {},
   launch = spawn,
@@ -46,7 +44,6 @@ function createReader({
   const gate = playbackGate(onPlayback);
   const windows = replyVoice(launch, systemRoot, () => gate.begin());
   let worker,
-    nativeSpeech,
     playback,
     synthesised,
     synthesisTimer,
@@ -55,8 +52,6 @@ function createReader({
   function stop() {
     sequence++;
     windows.stop();
-    nativeSpeech?.kill();
-    nativeSpeech = null;
     playback?.kill();
     playback = null;
     synthesised?.();
@@ -158,50 +153,11 @@ function createReader({
     player.stdin.end(bytes);
 
   }
-  function synthesizeQwen(id, text, speaker) {
-    const root = qwenFolder();
-    if (!qwen.available(root)) return failed(id);
-    const parts = String(text).replace(/https?:\/\/\S+/g, " link ").replace(/\s+/g, " ").trim()
-      .match(/.{1,220}(?:[.!?] |$)|.{1,220}(?: |$)|.{1,220}/gu) || [];
-    function next() {
-      if (id !== sequence || !parts.length) return;
-      synthesised = gate.begin();
-      let child;
-      try {
-        const cwd = path.join(root, "bin");
-        child = nativeSpeech = launch(path.join(cwd, "qwen-tts.exe"), qwen.command(speaker), {
-          cwd, windowsHide: true, stdio: ["pipe", "pipe", "ignore"],
-        });
-      } catch { return failed(id); }
-      const buffers = [];
-      let size = 0;
-      child.stdout.on("data", (chunk) => {
-        if (nativeSpeech !== child || id !== sequence) return;
-        size += chunk.length;
-        if (size > 32 * 1024 * 1024) return failed(id);
-        buffers.push(chunk);
-      });
-      child.stdin.on("error", () => failed(id));
-      child.on("error", () => failed(id));
-      child.on("close", (code) => {
-        if (nativeSpeech !== child || sequence !== id) return;
-        nativeSpeech = null;
-        const audio = Buffer.concat(buffers);
-        if (code !== 0 || !qwen.isWave(audio)) return failed(id);
-        play(id, audio, next);
-      });
-      synthesisTimer = setTimeout(() => failed(id), 240000);
-      synthesisTimer.unref?.();
-      child.stdin.end(parts.shift().trim(), "utf8");
-    }
-    next();
-  }
-  function speak(kind, text, on, system = false, speaker = null) {
+  function speak(kind, text, on, system = false) {
     stop();
     if (!on || kind !== "reply" || typeof text !== "string" || !text.trim())
       return;
     if (system) return windows.speak(kind, text, true);
-    if (speaker != null) return synthesizeQwen(sequence, text.slice(0, 5000), speaker);
     clearTimeout(idle);
     synthesised = gate.begin();
     try {
