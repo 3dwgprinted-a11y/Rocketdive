@@ -190,26 +190,3 @@
 }
 #usage-strip[hidden] { display: none; }
 #usage-strip span.low { color: var(--color-stop); }
-
-#bar { display: flex; }
-#bar-content { flex: 1; min-width: 0; }
-#performance { flex: 0 0 106px; box-sizing: border-box; padding: 7px; border-right: 1px solid var(--color-line); font-size: 10px; font-variant-numeric: tabular-nums; color: var(--color-text-2); }
-#performance span, #performance strong { display: block; line-height: 15px; white-space: nowrap; }
-#performance[hidden] { display: none; }
-
-#history-panel { flex: 0 0 220px; min-width: 0; box-sizing: border-box; padding: 8px; border-left: 1px solid var(--color-line); max-height: min(420px, var(--room)); overflow: auto; font-size: 12px; }
-#history-panel[hidden] { display: none; }
-#history-panel input, #history-list button { width: 100%; box-sizing: border-box; }
-#history-list button { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#history-list small { display: block; margin-bottom: 5px; }
-#history-transcript { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
-#history-toggle { font-size: 11px; margin: 3px 8px; }
-
-/* Equal, permanently visible wings; retain the original command sizing. */
-#performance, #history-panel { flex: 0 0 140px; min-width: 0; box-sizing: border-box; padding: 6px; }
-#history-panel { max-height: min(180px, var(--room)); font-size: 10px; }
-#history-panel strong { display: block; margin-bottom: 4px; }
-#history-panel button, #history-panel input { font-size: 10px; }
-#history-panel input { min-width: 0; }
-#performance { max-height: min(180px, var(--room)); overflow: auto; }
-#bar-content { align-self: start; }
