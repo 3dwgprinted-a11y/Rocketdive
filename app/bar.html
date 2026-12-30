@@ -73,7 +73,18 @@
       </div>
       <section id="sheet" hidden></section>
       <section id="settings" hidden></section>
+      <button type="button" id="history-toggle" aria-expanded="false" aria-controls="history-panel">Chat history</button>
       </div>
+      <aside id="history-panel" hidden aria-label="Chat history">
+        <button type="button" id="history-new">New chat</button>
+        <input id="history-search" placeholder="Search chats" aria-label="Search chats" />
+        <div id="history-list"></div>
+        <input id="history-title" aria-label="Conversation title" />
+        <button type="button" id="history-rename">Rename</button>
+        <button type="button" id="history-delete">Delete</button>
+        <div id="history-status" role="status"></div>
+        <div id="history-transcript" aria-label="Saved messages"></div>
+      </aside>
     </main>
     <div id="live" class="sr" role="status"></div>
     <script src="i18n.js"></script>
@@ -84,5 +95,6 @@
     <script src="bar.js"></script>
     <script src="settings.js"></script>
     <script src="performance-ui.js"></script>
+    <script src="chat-history-ui.js"></script>
   </body>
 </html>
