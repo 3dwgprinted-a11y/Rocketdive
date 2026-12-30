@@ -63,6 +63,7 @@ class ModelServer extends PackagedServer {
     super(dir, { timeout: 120000, ...options, list: [program(platform)] });
     this.models = models;
     this.model = selected;
+    this.gpuAuto = options.gpuAuto !== false;
   }
   available() {
     return fs.existsSync(path.join(this.dir, this.programs[0]));
@@ -77,7 +78,8 @@ class ModelServer extends PackagedServer {
       ["--host", "127.0.0.1", "--port", String(port)],
       ["--api-prefix", prefix],
       ["--model", this.model.files[0].name, "--mmproj", this.model.files[1].name],
-      ["--ctx-size", "8192", "--parallel", "1"],
+      ["--ctx-size", "4096", "--parallel", "1"],
+      ["--n-gpu-layers", this.gpuAuto ? "auto" : "0"],
       ["--offline", "--no-webui", "--jinja"],
     ].flat();
   }
@@ -96,9 +98,10 @@ class OnDevice {
     translated,
     server,
     selected = legacy,
+    gpuAuto = true,
   }) {
     Object.assign(this, { folder, changed, request, delay, memory });
-    this.options = { translated, model: selected };
+    this.options = { translated, model: selected, gpuAuto };
     this.programs = programs;
     this.model = selected;
     this.total = selected.files.reduce((sum, file) => sum + file.size, 0);
@@ -243,6 +246,14 @@ class DeviceModels {
       }));
     }
     return this.instances.get(id);
+  }
+  setGPU(enabled) {
+    this.options.gpuAuto = enabled;
+    for (const device of this.instances.values()) {
+      device.options.gpuAuto = enabled;
+      device.server.close();
+    }
+    this.active = null;
   }
   state(id) {
     return { ...this.get(id).state(), id };
