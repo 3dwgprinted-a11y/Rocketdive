@@ -250,7 +250,7 @@ function addBubble(role, text) {
   node.setAttribute("aria-label", (role === "user" ? "You: " : "Rocket Dive: ") + node.textContent);
   liveChat.append(node);
   liveChat.hidden = false;
-  bubbleTimers.set(node, setTimeout(() => removeBubble(node), 20000));
+  bubbleTimers.set(node, setTimeout(() => removeBubble(node), 60000));
   while (liveChat.childElementCount > 4) removeBubble(liveChat.firstElementChild);
 }
 function answerUpdate(action = "dismiss") {
