@@ -1080,7 +1080,7 @@ function change(name, value) {
   if (name === "oneWindow" || name === "shareControls") request = undefined;
   if ((name === "speakReplies" && !value) || ["systemVoice", "replyEngine"].includes(name))
     replyReader.stop();
-  if (name === "gpuAuto") stop();
+  if (name === "gpuAuto") { stop(); onDevice?.setGPU(value !== false); }
   if (name === "automaticUpdates") updates.schedule(false);
   if (name === "show") applyPresence();
   if (name === "wake" && value) allowWaiting();
@@ -4810,6 +4810,7 @@ else
       app.on("browser-window-focus", refresh);
       onDevice = new DeviceModels({
         programs: packagedPrograms("llama"),
+        gpuAuto: config.gpuAuto !== false,
         translated: windows && app.runningUnderARM64Translation,
         folder: path.join(app.getPath("userData"), "models"),
         changed: (state) => setup?.send("onDevice", state),
