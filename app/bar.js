@@ -771,7 +771,15 @@ closeReply.onclick = () => {
   refresh();
   if (prefs?.platform !== "win32") sky.send("hide");
 };
-$("stop").onclick = () => sky.send("stop");
+// Explicit Stop is a cancellation, not a resumable pause.
+let explicitStop = false;
+$("stop").onclick = () => {
+  explicitStop = true;
+  sky.send("stop");
+  closeSheet();
+  reset();
+  show("idle");
+};
 $("carry").onclick = () => sky.send("next", "carry");
 document.onkeydown = (e) => {
   if (e.isComposing) return;
@@ -1177,6 +1185,11 @@ sky.on("ui", async (name, data) => {
       break;
     case "reset":
       reset();
+      if (explicitStop) {
+        explicitStop = false;
+        closeSheet();
+        show("idle");
+      }
       break;
     case "release":
       // A previous task can finish while the microphone is opening.
