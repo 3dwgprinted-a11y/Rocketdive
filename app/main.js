@@ -323,9 +323,7 @@ let config = {},
 let toBar = (...message) => bar.webContents.send(...message);
 const { manager, catalog: rocketCatalog } = require("./rocket-models");
 const rocketModels = manager();
-const qwenVoice = require("./qwen-voice");
-const replyEngine = () => config.replyEngine || (config.systemVoice ? "windows" : "emma");
-const qwenSpeaker = () => qwenVoice.validSpeaker(config.qwenSpeaker) ? config.qwenSpeaker : "ryan";
+const replyEngine = () => config.replyEngine === "windows" || (!config.replyEngine && config.systemVoice) ? "windows" : "emma";
 const replyReader = require("./rocket-voice").createReader({
   folder: () =>
     path.join(
@@ -394,7 +392,6 @@ function end(kind, data) {
     data,
     process.platform === "win32" && config.speakReplies === true,
     replyEngine() === "windows",
-    replyEngine() === "qwen" ? qwenSpeaker() : null,
   );
   ui("end", {
     kind,
@@ -1081,7 +1078,7 @@ function change(name, value) {
     throw Error("Turn on Voice first.");
   write(next);
   if (name === "oneWindow" || name === "shareControls") request = undefined;
-  if ((name === "speakReplies" && !value) || ["systemVoice", "replyEngine", "qwenSpeaker"].includes(name))
+  if ((name === "speakReplies" && !value) || ["systemVoice", "replyEngine"].includes(name))
     replyReader.stop();
   if (name === "gpuAuto") stop();
   if (name === "automaticUpdates") updates.schedule(false);
@@ -1156,8 +1153,6 @@ function settings() {
     speakReplies: config.speakReplies === true,
     systemVoice: config.systemVoice === true,
     replyEngine: replyEngine(),
-    qwenSpeaker: qwenSpeaker(),
-    qwenVoices: qwenVoice.voices,
     interruptSpeech: config.interruptSpeech !== false,
     gpuAuto: config.gpuAuto !== false,
     rocketCatalog,
@@ -1245,7 +1240,6 @@ setupHandler("previewEmma", (event) => {
     "Hello. Rocket Dive is ready. How can I help you today?",
     true,
     replyEngine() === "windows",
-    replyEngine() === "qwen" ? qwenSpeaker() : null,
   );
 });
 handle("account", (login) => account(login === true));
