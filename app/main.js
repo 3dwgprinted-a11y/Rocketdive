@@ -3649,7 +3649,9 @@ function connect() {
   // Only when a request is on its way. While somebody is still talking, the
   // bar stays, with Stop in reach.
   function prepare() {
-    if (!reviewing() && visibility.park()) {
+    // Keep the Windows conversation bar visible during ordinary requests.
+    // Target-specific pointer parking remains available to avoid intercepting clicks.
+    if (!windows && !reviewing() && visibility.park()) {
       presence?.setToolTip(
         voice ? listeningTip() : tr("Rocket Dive · Working"),
       );
