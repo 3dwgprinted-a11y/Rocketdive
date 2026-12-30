@@ -1824,6 +1824,7 @@ const lastApp =
 // Without this, the keyboard stays with Rocket Dive after somebody clicked the bar.
 function hideBar() {
   replyReader.stop();
+  if (windows && bar.isFocused()) letGo(bar, origin(), driver.focus);
   bar.hide();
   if (mac) lastApp.restore(guard.signal, 1).catch(() => {});
 }
@@ -3704,6 +3705,7 @@ function connect() {
   }
   const deviceModel = modelSettings(config, providerEnv).here;
   const client = new Client(key, {
+    ...takeConversation(),
     prepare,
     tr: trace,
     provider: mode,
