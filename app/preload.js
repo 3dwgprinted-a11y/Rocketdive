@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld("sky", {
       [
         "voice",
         "settings",
+        "rocketModels",
+        "previewEmma",
         "set",
         "connect",
         "models",

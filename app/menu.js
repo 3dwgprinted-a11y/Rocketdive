@@ -1,4 +1,4 @@
-// Opensky’s menu. It shows what the main process sends and reports one choice.
+// Rocket Dive’s menu. It shows what the main process sends and reports one choice.
 const menu = document.getElementById("menu");
 menuBridge.items(({ platform, state, kind, items }) => {
   setPlatform(platform);
@@ -6,11 +6,11 @@ menuBridge.items(({ platform, state, kind, items }) => {
     h(
       "header",
       null,
-      h("img", { src: "../assets/icon.svg", alt: "" }),
+      h("img", { src: "../assets/icon.png", alt: "" }),
       h(
         "div",
         null,
-        h("b", null, "Opensky"),
+        h("b", null, "Rocket Dive"),
         h("small" + (kind ? "." + kind : ""), null, state),
       ),
     ),

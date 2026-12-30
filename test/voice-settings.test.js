@@ -368,3 +368,50 @@ test("a long page scrolls by voice", async () => {
   await say("Scroll up", -600);
   assert.equal(settings.scrollTop, 0);
 });
+test("Windows can enable reply speech independently of dictation", () => {
+  const { open, asked } = settingsPages({ platform: "win32", voice: false });
+  const row = open("voice").find((r) => r.title === "Speak replies");
+  assert.equal(row.on, false);
+  row.change(true);
+  assert.deepEqual(asked.at(-1), ["set", "speakReplies", true]);
+  const { setOption } = require("../app/options");
+  assert.equal(setOption({}, "speakReplies", true).speakReplies, true);
+  assert.throws(() => setOption({}, "speakReplies", "no"));
+});
+test("reply reader sends only final text via stdin and cancels old playback", () => {
+  const { EventEmitter } = require("node:events");
+  const { replyVoice } = require("../app/reply-voice");
+  const calls = [];
+  const reader = replyVoice((exe, args) => {
+    const child = new EventEmitter();
+    child.stdin = new EventEmitter();
+    child.stdin.end = (text) => {
+      child.text = text;
+    };
+    child.kill = () => {
+      child.killed = true;
+    };
+    calls.push({ child, args });
+    return child;
+  }, "C:/Windows");
+  reader.speak("reply", "quiet", false);
+  reader.speak("notice", "quiet", true);
+  assert.equal(calls.length, 0);
+  reader.speak("reply", "**hello** $(test)", true);
+  assert.equal(calls[0].child.text, "hello $(test)");
+  assert.ok(!calls[0].args.join(" ").includes("$(test)"));
+  reader.speak("reply", "next", true);
+  assert.ok(calls[0].child.killed);
+  calls[0].child.emit("close");
+  reader.stop();
+  assert.ok(calls[1].child.killed);
+});
+test("Rocket Dive includes Emma and voice interruption controls", () => {
+  const { open, asked } = settingsPages({ platform: "win32" });
+  const rows = open("voice");
+  assert.ok(
+    rows.find((x) => x.title === "Preview voice").detail.includes("Emma"),
+  );
+  rows.find((x) => x.title === "Interrupt on speech").change(false);
+  assert.deepEqual(asked.at(-1), ["set", "interruptSpeech", false]);
+});

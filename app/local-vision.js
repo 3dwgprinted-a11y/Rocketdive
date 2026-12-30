@@ -235,7 +235,13 @@ class LocalVision {
           // Thinking models (qwen3.5) would spend the token budget reasoning
           // and return no answer. Models without thinking accept false.
           think: false,
-          options: { temperature: 0, num_predict: point ? 80 : 384 },
+          keep_alive: "2m",
+          options: {
+            temperature: 0,
+            num_predict: point ? 80 : 384,
+            num_ctx: 8192,
+            ...(this.gpuAuto === false ? { num_gpu: 0 } : {}),
+          },
         };
     const requestSignal = AbortSignal.any([
       signal,

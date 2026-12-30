@@ -3296,6 +3296,11 @@ function language(locale) {
 function translate(locale, text, values = {}) {
   if (typeof text !== "string") return text;
   const messages = translations[locale];
+  if (text.includes("Rocket Dive") && messages) {
+    const original = text.replaceAll("Rocket Dive", "Opensky");
+    if (Object.hasOwn(messages, original))
+      text = messages[original].replaceAll("Opensky", "Rocket Dive");
+  }
   const message =
     messages && Object.hasOwn(messages, text) ? messages[text] : text;
   return message.replace(/\{([a-z]+)\}/g, (token, key) =>

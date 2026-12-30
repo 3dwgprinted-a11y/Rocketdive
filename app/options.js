@@ -6,6 +6,10 @@ const { pointerMode } = require("./input-guard");
 const flag = (value) => typeof value === "boolean";
 const options = {
   voice: flag,
+  speakReplies: flag,
+  systemVoice: flag,
+  interruptSpeech: flag,
+  gpuAuto: flag,
   autoListen: flag,
   wake: flag,
   localVoice: flag,

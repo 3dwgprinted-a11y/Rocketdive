@@ -321,7 +321,30 @@ let config = {},
   barReady = false,
   startedAtLogin = false;
 let toBar = (...message) => bar.webContents.send(...message);
-const ui = (name, data) => bar && !bar.isDestroyed() && toBar("ui", name, data);
+const { manager, catalog: rocketCatalog } = require("./rocket-models");
+const rocketModels = manager();
+const replyReader = require("./rocket-voice").createReader({
+  folder: () =>
+    path.join(
+      app.isPackaged ? process.resourcesPath : path.resolve(__dirname, ".."),
+      "Emma",
+    ),
+  report: () =>
+    ui("end", {
+      kind: "reply",
+      text: "Emma could not play audio. Try the Windows voice in Settings > Voice.",
+    }),
+});
+const ui = (name, data) => {
+  if (
+    (name === "busy" && data) ||
+    (name === "partial" && config.interruptSpeech !== false) ||
+    name === "cancel" ||
+    name === "answering"
+  )
+    replyReader.stop();
+  return bar && !bar.isDestroyed() && toBar("ui", name, data);
+};
 // What the menu says while something happens.
 let doingNow = "";
 const status = (text) => {
@@ -334,7 +357,7 @@ let offers = [],
   naming = false;
 // Show how a request ended: “done”, “reply”, “paused”, “missed” or “notice”.
 function end(kind, data) {
-  // On a desktop that Opensky doesn't support, its own dialogs look like the
+  // On a desktop that Rocket Dive doesn't support, its own dialogs look like the
   // person taking over. Carrying on would only bring back the same dialog.
   if (
     driver.unsupported &&
@@ -355,6 +378,12 @@ function end(kind, data) {
   else if (kind === "paused")
     offers = [{ label: tr("Carry on"), act: "carry" }];
   else if (kind !== "missed") offers = [];
+  replyReader.speak(
+    kind,
+    data,
+    process.platform === "win32" && config.speakReplies === true,
+    config.systemVoice === true,
+  );
   ui("end", {
     kind,
     ...(kind === "notice" ? { notice: data } : { text: data }),
@@ -719,7 +748,7 @@ const guard = new Guard({
       });
       // Only a click in the question moves the keyboard. After a timeout the
       // person may be typing in the bar.
-      // Clicking its text brings Opensky forward too, whatever answers it.
+      // Clicking its text brings Rocket Dive forward too, whatever answers it.
       const forward = () => !bar.isFocused() && frontApp()?.pid === process.pid;
       if (front && (touched || forward())) {
         await front.restore(proposal.signal);
@@ -963,7 +992,7 @@ function tellNews() {
   if (quietOpen) return void (quietOpen = false);
   if (config.asksLess === false)
     return ui("offer", {
-      title: tr("Opensky asks less now"),
+      title: tr("Rocket Dive asks less now"),
       text: tr(
         "It checks with you only when it matters, like before paying or deleting. You can go back to approving every step.",
       ),
@@ -971,17 +1000,17 @@ function tellNews() {
       left: { label: tr("Change"), act: "settings", page: "ask" },
       right: { label: tr("OK"), act: "dismiss" },
     });
-  if (updates.shouldTell(config.automaticUpdates))
+  if (updates.shouldTell(false))
     return ui("offer", {
       ...(updates.installs()
         ? {
-            title: tr("Opensky keeps itself up to date"),
+            title: tr("Rocket Dive keeps itself up to date"),
             text: tr(
               "Once a day, it gets new versions from GitHub and installs them when you quit. GitHub sees your internet address, but nothing you say or do.",
             ),
           }
         : {
-            title: tr("Opensky checks for updates"),
+            title: tr("Rocket Dive checks for updates"),
             text: tr(
               "Once a day, it asks GitHub if there’s a new version. GitHub sees your internet address, but nothing you say or do.",
             ),
@@ -996,12 +1025,12 @@ function tellNews() {
   ui("offer", {
     ...(updates.ready
       ? {
-          title: tr("Opensky {version} is ready", { version }),
+          title: tr("Rocket Dive {version} is ready", { version }),
           text: tr("It restarts in a few seconds and keeps your settings."),
           right: { label: tr("Restart"), act: "update:restart" },
         }
       : {
-          title: tr("Opensky {version} is available", { version }),
+          title: tr("Rocket Dive {version} is available", { version }),
           text: tr("This copy can’t update itself. Download the new one."),
           right: { label: tr("View release"), act: "update:page" },
         }),
@@ -1010,7 +1039,7 @@ function tellNews() {
   });
 }
 async function checkForUpdates() {
-  await updates.check();
+  return false;
 }
 function write(next) {
   // A full disk or a power cut must not cost anyone their keys or approvals.
@@ -1032,7 +1061,10 @@ function change(name, value) {
     throw Error("Turn on Voice first.");
   write(next);
   if (name === "oneWindow" || name === "shareControls") request = undefined;
-  if (name === "automaticUpdates") updates.schedule(value);
+  if ((name === "speakReplies" && !value) || name === "systemVoice")
+    replyReader.stop();
+  if (name === "gpuAuto") stop();
+  if (name === "automaticUpdates") updates.schedule(false);
   if (name === "show") applyPresence();
   if (name === "wake" && value) allowWaiting();
   // These shape a session, so the next request starts a new one.
@@ -1101,6 +1133,11 @@ function settings() {
     startAtLoginError: loginStatus.error,
     startedAtLogin,
     voice: config.voice !== false,
+    speakReplies: config.speakReplies === true,
+    systemVoice: config.systemVoice === true,
+    interruptSpeech: config.interruptSpeech !== false,
+    gpuAuto: config.gpuAuto !== false,
+    rocketCatalog,
     autoListen: listensOnOpen(config, {
       voiceHere: !!whisper && !setUpBefore(config),
       direct: hearsDirectly(),
@@ -1144,7 +1181,7 @@ function refreshSettings() {
   ui("prefs", data);
   setup?.send("prefs", data);
 }
-// Handlers answer only Opensky's own bar and setup window, never a frame
+// Handlers answer only Rocket Dive's own bar and setup window, never a frame
 // inside them.
 const fromBar = (event) =>
   bar &&
@@ -1166,6 +1203,25 @@ setupHandler("set", (event, name, value) => {
     throw Error("That setting couldn’t be changed.");
   return change(name, value);
 });
+setupHandler("rocketModels", async (event, act, id) => {
+  if (!fromBar(event)) throw Error("Unknown window.");
+  if (act === "pull") await rocketModels.pull(id);
+  else if (act === "cancel") rocketModels.cancel();
+  else if (act !== "list") throw Error("Unknown operation.");
+  return {
+    installed: await rocketModels.list(),
+    active: rocketModels.active(),
+  };
+});
+setupHandler("previewEmma", (event) => {
+  if (!fromBar(event) || process.platform !== "win32") return;
+  replyReader.speak(
+    "reply",
+    "Hello. Rocket Dive is ready. How can I help you today?",
+    true,
+    config.systemVoice === true,
+  );
+});
 handle("account", (login) => account(login === true));
 handle("checkUpdates", checkForUpdates);
 handle("startAtLogin", (enabled) => {
@@ -1177,7 +1233,7 @@ handle("startAtLogin", (enabled) => {
 handle("openLink", (address) => {
   const url = URL.parse(address);
   if (url?.protocol !== "https:" || url.username || url.password)
-    throw Error("Opensky only opens secure web addresses.");
+    throw Error("Rocket Dive only opens secure web addresses.");
   return shell.openExternal(url.href);
 });
 // Setup is a window of its own to read and type in. Don't listen meanwhile.
@@ -1186,7 +1242,7 @@ function openSetup(step) {
   return setup.open(step);
 }
 handle("openSetup", openSetup);
-// Setup reports where it is. Once somebody reaches the practice, Opensky is
+// Setup reports where it is. Once somebody reaches the practice, Rocket Dive is
 // ready to use, so closing the window there doesn't start it over next time.
 const onboard = (next) => ({
   ...next,
@@ -1235,7 +1291,7 @@ handle("setup", async (action, value) => {
   }
 });
 // ChatGPT's own sign-in program. People who already have one keep it, and
-// Opensky uses its own copy instead if theirs doesn't start or is too old.
+// Rocket Dive uses its own copy instead if theirs doesn't start or is too old.
 handle("connector", async () => {
   const { works, outdated } = await codex.inspect();
   if (works && !outdated) return;
@@ -1253,9 +1309,9 @@ handle("connector", async () => {
       {
         space: "There isn’t enough free space for the ChatGPT connector.",
         changed:
-          "The ChatGPT connector didn’t arrive intact, so Opensky threw it away. Try again.",
+          "The ChatGPT connector didn’t arrive intact, so Rocket Dive threw it away. Try again.",
         certificate:
-          "Opensky couldn’t verify the server’s certificate. Check this computer’s clock, or ask whoever runs your network.",
+          "Rocket Dive couldn’t verify the server’s certificate. Check this computer’s clock, or ask whoever runs your network.",
       }[error.kind] ||
         "The ChatGPT connector couldn’t be downloaded. Check your internet connection.",
     );
@@ -1310,6 +1366,15 @@ handle("connect", async (choice) => {
   // Check the form first, so a key is only ever sent to its own service.
   const original = config;
   let next = prepare();
+  if (connection === "ollama") {
+    await require("./local-services").verifyOllama(
+      model,
+      fetch,
+      AbortSignal.timeout(15000),
+    );
+    if (request !== connectionRequest) return null;
+    if (config !== original) next = prepare();
+  }
   const secret = readKey(connection, next, safeStorage, providerEnv);
   // Setup chooses from the signed-in catalog. A ChatGPT shortcut in
   // Settings can name a model this account doesn't offer.
@@ -1338,7 +1403,7 @@ handle("connect", async (choice) => {
         if (!available.some((m) => m.id === model))
           throw Error(
             (await codex.inspect()).outdated
-              ? "This model needs a newer ChatGPT connector. Press Switch, then ChatGPT, and Opensky adds it."
+              ? "This model needs a newer ChatGPT connector. Press Switch, then ChatGPT, and Rocket Dive adds it."
               : "Select an available ChatGPT vision model in Settings.",
           );
       } else if (checkLocal) {
@@ -1362,21 +1427,25 @@ handle("connect", async (choice) => {
   // A new AI never inherits permission to be sent sound as soon as the
   // bar opens. A “no” to listening stays a no.
   if (!same && next.autoListen) delete next.autoListen;
-  // Speech stays here whenever Opensky brings its own speech server.
+  // Speech stays here whenever Rocket Dive brings its own speech server.
   next.routerAudio =
     connection === "openrouter" &&
     !whisper &&
     !!routerList?.find((m) => m.id === model)?.audio;
   next.onboarded = !!config.onboarded;
   const before = reviewMode();
+  const previous =
+    provider() === "ollama" ? modelSettings(config, providerEnv).ollama : null;
   write(next);
+  if (previous && (connection !== "ollama" || previous !== model))
+    rocketModels.unload(previous).catch(() => {});
   chosen = "";
   stop();
   refreshSettings();
   // “Never ask” was a choice for the AI they had. Say that it ended.
   if (next.reviewMode !== before)
     end("notice", {
-      title: tr("Opensky asks again"),
+      title: tr("Rocket Dive asks again"),
       text: tr(
         "You switched AI, so it checks with you before anything that matters.",
       ),
@@ -1470,7 +1539,7 @@ handle("permissions", async (action) => {
     const { signal } = guard;
     try {
       if (!(await testFrame(signal)))
-        throw Error("Opensky couldn’t see the screen.");
+        throw Error("Rocket Dive couldn’t see the screen.");
       signal.throwIfAborted();
     } finally {
       checkingComputer = false;
@@ -1647,7 +1716,7 @@ function choose(id) {
   if (id === "access") return setup.open("access");
   if (id === "mic") return openMicrophone();
   if (id === "show") return open();
-  // Settings has boxes to type in, such as for a key. While Opensky listens,
+  // Settings has boxes to type in, such as for a key. While Rocket Dive listens,
   // the bar would give the keyboard back to another app at the first sound.
   if (id === "settings" && voice) stop();
   show({ listen: false });
@@ -1712,12 +1781,13 @@ const lastApp =
     top: () => require("./controls/window-mac").topApp(process.pid),
     delay,
   });
-// Without this, the keyboard stays with Opensky after somebody clicked the bar.
+// Without this, the keyboard stays with Rocket Dive after somebody clicked the bar.
 function hideBar() {
+  replyReader.stop();
   bar.hide();
   if (mac) lastApp.restore(guard.signal, 1).catch(() => {});
 }
-// The window that gets the keyboard back. A click on Opensky's icon puts the
+// The window that gets the keyboard back. A click on Rocket Dive's icon puts the
 // taskbar in front, and text typed there would go to Windows Search. People mean
 // the window from before, unless that's gone.
 function noteWindow() {
@@ -1780,7 +1850,7 @@ async function testSharing(inspect) {
     }
   }
 }
-// While Opensky waits for the first words, the bar keeps the keyboard, so
+// While Rocket Dive waits for the first words, the bar keeps the keyboard, so
 // people can type instead. It hands it back as soon as they speak.
 let holding = false;
 // They're still speaking, so there's no work to pause yet.
@@ -1825,7 +1895,7 @@ function handBack() {
   if (!holding || holding === "interrupted") return;
   holding = false;
   if (!bar || bar.isDestroyed()) return;
-  // macOS doesn't always tell Opensky that a click brought it forward.
+  // macOS doesn't always tell Rocket Dive that a click brought it forward.
   if (!bar.isFocused() && !(mac && lastApp.forward)) return;
   handedBack = performance.now();
   const version = barFocusVersion;
@@ -1891,7 +1961,8 @@ function barFocused() {
   // *next* spoken request only, if the person hasn't started typing.
   if (voice) holding = busy && !hearing ? "interrupted" : "clicked";
 }
-function barTyped({ type }) {
+function barTyped({ type, key }) {
+  if (type === "keyDown" && key === "Escape") replyReader.stop();
   if (driver.hypr && voiceHandoff && type === "keyDown") barFocusVersion++;
   if (
     type === "keyDown" &&
@@ -2109,7 +2180,7 @@ function workOn(display) {
   return true;
 }
 // An app can open on another screen, or a link can bring a window forward there.
-// Opensky did that itself, so it goes on there, unless the person did something.
+// Rocket Dive did that itself, so it goes on there, unless the person did something.
 // It never opens or clicks anything again.
 async function followedStep(action, { hand, atApp }) {
   const from = shared().id;
@@ -2119,7 +2190,7 @@ async function followedStep(action, { hand, atApp }) {
       (k) => hand[k] != null && now[k] - hand[k] > (hand.own[k] ?? 0),
     );
   };
-  // Linux doesn't say what the person clicked. Only an app that Opensky just
+  // Linux doesn't say what the person clicked. Only an app that Rocket Dive just
   // opened is surely its own doing.
   if (hand.clicks == null && action !== "open") return false;
   const { signal } = guard;
@@ -2168,6 +2239,7 @@ function goesOn(message) {
 }
 function stop(message = "", { listen = false } = {}) {
   const again = listen && goesOn(message);
+  replyReader.stop();
   const blocked = message && guard.blocked && guard.reason;
   windowOnly.clear();
   candidate = undefined;
@@ -2204,11 +2276,11 @@ function stop(message = "", { listen = false } = {}) {
 // What the icon says when there's nothing to do. An open microphone must never
 // be a surprise.
 const restingTip = () =>
-  waits() ? "Opensky · " + tr("Waiting for “Hey Opensky”") : "Opensky";
+  waits() ? "Rocket Dive · " + tr("Waiting for “Hey Opensky”") : "Rocket Dive";
 function listeningTip() {
   return liveModels[provider()] || provider() === "minicpm"
-    ? tr("Opensky · Sharing screen and microphone")
-    : tr("Opensky · Listening");
+    ? tr("Rocket Dive · Sharing screen and microphone")
+    : tr("Rocket Dive · Listening");
 }
 // Ran without the AI.
 const ranHere = (request) =>
@@ -2285,7 +2357,7 @@ const cursor = async () =>
   (pointerAt = compositor
     ? await driver.cursor()
     : screen.getCursorScreenPoint());
-// On a Mac and on Windows, Opensky has its own pointer, so people can keep
+// On a Mac and on Windows, Rocket Dive has its own pointer, so people can keep
 // using their mouse. On Linux it still drives the only one there is. It waits
 // until that rests, and a hand on the mouse during a click takes over.
 const ownPointer = !linux;
@@ -2299,7 +2371,7 @@ const tookMouse = (from, to) =>
 // When the person last moved the shared pointer, as far as we saw.
 let mouseMoved = -Infinity;
 let strayed;
-// Where the shared pointer was right after Opensky's last click.
+// Where the shared pointer was right after Rocket Dive's last click.
 let parked = null;
 const samePlace = (a, b) => a.x === b.x && a.y === b.y;
 // On X11, whether nobody used the mouse or keyboard since then.
@@ -2308,7 +2380,7 @@ const unusedSince = idleSince({
   seconds: () => powerMonitor.getSystemIdleTime(),
   delay,
 });
-// Its next move counts from here. Opensky's own moves aren't the person's.
+// Its next move counts from here. Rocket Dive's own moves aren't the person's.
 function watchPointer(place) {
   strayed = watchMovement(config.pointerMode);
   strayed(place);
@@ -2320,7 +2392,7 @@ function sawPointer(place) {
   watchPointer(place);
 }
 // Somebody can be dragging a file, and Linux doesn't say if a button is down.
-// Opensky takes the pointer only once it rests, and gives up after 5 seconds.
+// Rocket Dive takes the pointer only once it rests, and gives up after 5 seconds.
 async function pointerRests(check) {
   const deadline = performance.now() + 5000;
   for (;;) {
@@ -2441,7 +2513,7 @@ async function capture(signal) {
   if (img.isEmpty()) throw Error("No screen image from the desktop.");
   return img;
 }
-// Every picture of the screen, without Opensky's own pointer in it.
+// Every picture of the screen, without Rocket Dive's own pointer in it.
 const media = (kind, arg) =>
   unseen && kind !== "record"
     ? unseen.read(() => takeMedia(kind, arg))
@@ -2455,7 +2527,7 @@ async function takeMedia(kind, arg) {
 // even if its settings allow it. Until the screen is released, take a new
 // picture each time instead. Never go around somebody's own choice there.
 const refused =
-  "Opensky couldn’t see the screen. Check screen capture in Windows Settings.";
+  "Rocket Dive couldn’t see the screen. Check screen capture in Windows Settings.";
 let stills = false;
 function releaseScreen() {
   stills = false;
@@ -2507,7 +2579,7 @@ function fromStream(kind, arg) {
     const id = ++requestId;
     // Don't say that it timed out. That would read like a lost connection.
     const timer = setTimeout(
-      () => requests.get(id)?.(null, "Opensky couldn’t see the screen."),
+      () => requests.get(id)?.(null, "Rocket Dive couldn’t see the screen."),
       25000,
     );
     requests.set(id, (value, error) => {
@@ -2557,7 +2629,7 @@ function mark(s, center) {
   clearTimeout(pointerTimer);
   if (s.action !== "numbers") clearMarks = setTimeout(clearOverlay, 7000);
 }
-// Opensky's own pointer glides to where it's about to act. It's kept out of
+// Rocket Dive's own pointer glides to where it's about to act. It's kept out of
 // screenshots, or the check that nothing changed there would see it.
 let pointing = false,
   pointerTimer,
@@ -2895,7 +2967,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
   let background = false,
     physical = false,
     away = false,
-    // On Linux, the shared pointer is Opensky's until this step is done.
+    // On Linux, the shared pointer is Rocket Dive's until this step is done.
     steering = false;
   let atApp,
     typedIn,
@@ -3090,7 +3162,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     let arrived = false,
       still;
     // What the person does from here on isn't part of this step. `own` is what
-    // Opensky is about to add to the counts. A Mac counts its shortcuts too.
+    // Rocket Dive is about to add to the counts. A Mac counts its shortcuts too.
     let hand;
     const starts = (own = {}) => {
       hand = {
@@ -3197,7 +3269,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       if (token !== epoch) return;
       const file = path.join(
         app.getPath("videos"),
-        "Opensky-" + Date.now() + ".webm",
+        "Rocket Dive-" + Date.now() + ".webm",
       );
       await fs.promises.writeFile(file, Buffer.from(data));
       result = localOnly
@@ -3445,7 +3517,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     if (a.includes("click") || a === "press") returned = null;
     if (a === "type") {
       guard.wrote(s.text);
-      // On X11, Opensky's own keys count as use too.
+      // On X11, Rocket Dive's own keys count as use too.
       hand.at = performance.now();
     }
     if (!localOnly) await delay(config.slow ? 250 : 55);
@@ -3509,12 +3581,14 @@ function connect() {
   // bar stays, with Stop in reach.
   function prepare() {
     if (!reviewing() && visibility.park()) {
-      presence?.setToolTip(voice ? listeningTip() : tr("Opensky · Working"));
+      presence?.setToolTip(
+        voice ? listeningTip() : tr("Rocket Dive · Working"),
+      );
       // A button's name shows below it, in a window of its own. Hyprland fades
       // that out for 0.15 seconds after the bar is gone.
       const named =
         driver.hypr && contains(bar.getBounds(), screen.getCursorScreenPoint());
-      // Windows still sends pictures with the bar for a moment. Opensky would
+      // Windows still sends pictures with the bar for a moment. Rocket Dive would
       // take it for a change on the screen and not send the step.
       settled = delay(named ? 200 : windows ? pictureLag : 55);
       // By then the system has let go of the bar.
@@ -3566,6 +3640,7 @@ function connect() {
     tr: trace,
     provider: mode,
     model: modelSettings(config, providerEnv)[mode],
+    gpuAuto: config.gpuAuto !== false,
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     ...(mode === "here"
       ? {
@@ -3891,6 +3966,7 @@ ipcMain.handle("voice", async (event, automatic = false, trialId) => {
   }
 });
 async function startListening(requested, automatic, again) {
+  replyReader.stop();
   if (windowOnly.active) {
     if (!automatic)
       end("note", tr("Type your request while One window only is on."));
@@ -3905,7 +3981,7 @@ async function startListening(requested, automatic, again) {
   }
   if (!hearsDirectly() && !whisperLanguage(config.language))
     throw Error(
-      "Opensky can’t turn this language into text on this computer yet. Type instead, or choose another language.",
+      "Rocket Dive can’t turn this language into text on this computer yet. Type instead, or choose another language.",
     );
   if (mac)
     await requestMicrophone(systemPreferences, null).catch((error) => {
@@ -4049,7 +4125,7 @@ async function waylandCommand(event, input) {
       else mark(step);
     } else {
       if (previous?.error) throw previous.error;
-      if (!previous) throw Error("Focus a window before opening Opensky.");
+      if (!previous) throw Error("Focus a window before opening Rocket Dive.");
       await wayland.send(step, previous, guard.signal, () => {
         if (!bar.isFocused() || !previous)
           throw Error("Paused · The target changed. Ask again.");
@@ -4209,7 +4285,7 @@ async function saveLesson(input, current) {
           )
         : error.code
           ? tr(
-              "Couldn’t save the workflow. Check that Opensky can write to its data folder.",
+              "Couldn’t save the workflow. Check that Rocket Dive can write to its data folder.",
             )
           : tr(
               "Check the name and steps. Use {{text}} for typing. Escape discards the draft.",
@@ -4754,7 +4830,7 @@ else
       powerMonitor.on(event, () => goAway(false));
     // A computer that wakes up is usually still locked.
     powerMonitor.on("resume", () => goAway(screenLocked()));
-    if (!waylandOnly) updates.schedule(config.automaticUpdates);
+    if (!waylandOnly) updates.schedule(false);
     // macOS activates the app on its first launch. That must not reveal a
     // login start; a later Dock click still opens the bar.
     app.on("activate", (_, visible) => {
@@ -4811,6 +4887,8 @@ else
     });
   });
 app.on("will-quit", () => {
+  rocketModels.cancel();
+  replyReader.dispose();
   cleanup();
   globalShortcut.unregisterAll();
 });

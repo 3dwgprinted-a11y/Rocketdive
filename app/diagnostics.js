@@ -44,9 +44,9 @@ async function computerCheck({
     restricted
       ? "One window only is on. Screen test skipped."
       : platform === "win32"
-        ? "Opensky couldn’t see the screen. Check screen capture in Windows Settings."
+        ? "Rocket Dive couldn’t see the screen. Check screen capture in Windows Settings."
         : platform === "linux" && available(permissions.screen)
-          ? "Opensky couldn’t see the screen."
+          ? "Rocket Dive couldn’t see the screen."
           : "Turn on screen access and reopen Opensky.",
   );
   if (restricted) rows[0].skipped = true;

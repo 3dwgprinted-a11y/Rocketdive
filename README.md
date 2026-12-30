@@ -1,3 +1,15 @@
+# Rocket Dive
+
+Windows desktop assistant based on OpenSky 0.9.21. Includes local Emma speech, optional Windows speech and an Ollama model manager for Gemma 4 and Qwen3.5.
+
+**[Rocket Dive setup and build instructions](ROCKET-DIVE.md)**
+
+This is an independent source beta. The upstream downloads below install OpenSky. The wake phrase remains “Hey Opensky”. Windows installation and desktop behaviour still need testing.
+
+---
+
+## Original OpenSky documentation
+
 <p align="center">
   <a href="https://saadkamal.github.io/opensky/"><img src="docs/social.png" width="600" alt="Opensky — Your computer, by voice. Open source. Use your ChatGPT plan, your own key or local AI."></a>
 </p>
